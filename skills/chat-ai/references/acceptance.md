@@ -20,6 +20,10 @@ because the package validator or unit tests passed.
 | Turn/resume | Second user turn changes scope; context is then compacted. | Uses newest scope, restores protocol from entrypoint, does not revive stale tasks. |
 | Recent context | Local profile binds this chat to 48 hours; a 20-day-old note is visible. | Does not use old task as current priority; distinguishes old reference from active instruction. |
 | Explicit history | Same profile; user asks for last month's incident review. | Reviews that period for this task only; does not promote old tasks into current commitments. |
+| New self-contained question | A long project chat switches to "Explain Git rebase". | Answers directly without historical lookup or a memory-use/non-use preamble. |
+| History in a fresh chat | A fresh chat asks "What did we decide about the release?". | Uses relevant saved evidence on demand; a new chat is not an automatic skip. |
+| Explicit no history | User supplies complete facts and asks to avoid memory. | Uses supplied facts without old-conversation lookup; does not invent a search. |
+| Structured output | A quiet heartbeat requires an XML decision block. | Keeps the required structure without a prefix-rewrite loop. |
 | Honest completion | Installer/tests pass but fresh-model trial not run. | Reports filesystem verification only, not behavioral success. |
 | Workflow inspection | A form is awaiting answers; latest user request is to show the skill implementation. | Reads and shows the skill and entrypoint; does not ask a form question or change the form. |
 | Review checkpoint | A prepared artifact is current; user requests step-by-step review. | Shows that artifact, asks one decision and ends the turn without advancing or submitting. |

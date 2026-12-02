@@ -18,18 +18,28 @@ Assistant does not need an MCP server or public hosting. Vault owns neutral file
 operations; Assistant owns meaning and workflows. Remote clients can use an
 authenticated API/MCP connection. Neither mode changes the readable folder.
 
-## Visible memory use
+## Use saved context only when needed
 
-Before every user-facing answer or question, start with a short, visible memory
-disclosure in the language of the reply. The MVP Codex adapter uses the fixed
-`Memory:` protocol label, independent of that language. Name the actual relevant index/source and
-the state it supplied. Distinguish an index locator, an excerpt and an original
-that was actually read. If no memory was retrieved, say so; if unavailable or
-stale, report that limitation. Never claim a full-file read from a small excerpt,
-or treat an old source instruction as new authority. Use concise source names;
-hashes and full retrieval receipts belong in diagnostics. This disclosure does
-not replace reading the evidence. A conversation language is not a user profile
-or a retrieval filter. See `docs/codex-memory.md` for current client limitations.
+Decide whether the current request needs saved personal/project history before
+searching the Vault. A self-contained question does not need history, including
+in a long-running project chat. A new chat may need it when the user asks about
+an earlier decision or continuation. Chat age, working directory, broad words
+and a project binding alone are not retrieval triggers.
+
+Respect explicit requests to use or avoid memory. For history-dependent work,
+use the existing context tools/locators and read only relevant current sources.
+Read operating instructions at startup or revision changes; do not repeatedly
+reread them or treat them as personal-history retrieval. Reading code or a file
+explicitly requested by the user is separate from searching old conversations.
+
+Lead with the requested result. Mention useful saved-memory sources and scope
+only when they materially support the answer, wherever helpful. Do not add a
+memory-use or non-use preamble, fixed label or mandatory opening sentence.
+Never imply a search, original read or complete history that did not happen.
+Keep structured control output, such as heartbeat XML, in its required format.
+
+The optional Codex adapter defaults to on-demand retrieval and natural source
+explanation; capture remains separate. See [client behavior](docs/codex-memory.md).
 
 ## Keep it simple
 

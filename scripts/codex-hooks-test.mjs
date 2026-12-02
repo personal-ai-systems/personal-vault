@@ -17,9 +17,138 @@ const stop = (text, extra = {}) => ({ hook_event_name: 'Stop', session_id: 'sess
 async function fixture(run) {
   const root = await mkdtemp(path.join(tmpdir(), 'vault-codex-hook-test-'));
   const put = async (relative, content) => { const file = path.join(root, relative); await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, content); };
-  const config = { version: 1, vaultRoot: root, capture: { enabled: false } };
+  // Compatibility cases opt into the old behavior; defaults are tested below.
+  const config = { version: 1, vaultRoot: root, retrievalMode: 'automatic', disclosureMode: 'prefix', capture: { enabled: false } };
   try { await run(root, put, config); } finally { await rm(root, { recursive: true, force: true }); }
 }
+
+function observedVault(accesses) {
+  return (options) => {
+    const vault = createVault(options);
+    return {
+      ...vault,
+      readText: (...args) => { accesses.push(['readText', args[0]]); return vault.readText(...args); },
+      getContext: (...args) => { accesses.push(['getContext', args[0]]); return vault.getContext(...args); },
+    };
+  };
+}
+
+test('on-demand and natural are validated defaults; compatibility modes must be explicit', () => fixture(async (root, put, config) => {
+  const defaults = validateConfig({ vaultRoot: root });
+  assert.equal(defaults.retrievalMode, 'on-demand');
+  assert.equal(defaults.disclosureMode, 'natural');
+  assert.throws(() => validateConfig({ ...config, retrievalMode: 'guess' }), /retrievalMode/);
+  assert.throws(() => validateConfig({ ...config, disclosureMode: 'any-prefix' }), /disclosureMode/);
+}));
+
+test('bound on-demand prompts never read old checkpoints, transcripts or the index, even for an explicit memory request', () => fixture(async (root, put, config) => {
+  const checkpoint = 'structured/current.md';
+  const oldCapture = 'raw/2026/01/history.md';
+  await put(checkpoint, 'UNRELATED CHECKPOINT SECRET');
+  await put(oldCapture, 'OLD CONVERSATION SECRET');
+  await put(sessionStatePath('session-fixture'), JSON.stringify({ version: 1, sessionId: 'session-fixture', capturePath: oldCapture, sourceCreated: true }));
+  const demand = { ...config, retrievalMode: 'on-demand', disclosureMode: 'natural', bindings: [{ cwd: '/work/project', contexts: ['project'], checkpoint }] };
+  const accesses = [];
+  for (const [index, text] of ['Explain Git rebase.', 'Use memory to find our previous project decision.', 'Без памяти: объясни новое понятие.'].entries()) {
+    const output = await runHook(demand, prompt(text, { turn_id: `turn-${index}`, cwd: '/work/project' }), { vaultFactory: observedVault(accesses) });
+    assert.match(context(output), /on-demand/);
+    assert.match(context(output), /vault_context_get/);
+    assert.match(context(output), /Lead with the requested result/);
+    assert.doesNotMatch(context(output), /first sentence|explain your memory choice/);
+    assert.match(context(output), /current request and visible conversation/);
+    assert.match(context(output), /not.*chat age|chat age/);
+    assert.doesNotMatch(context(output), /UNRELATED CHECKPOINT SECRET|OLD CONVERSATION SECRET|Begin EVERY|missing-index/);
+    const receipt = JSON.parse(await readFile(path.join(root, 'indexes/codex/retrieval', `${digest('session-fixture').slice(0, 24)}-${digest(`turn-${index}`).slice(0, 24)}.json`), 'utf8'));
+    assert.equal(receipt.status, 'deferred');
+    assert.equal(receipt.automaticHistoryRead, false);
+    assert.deepEqual(receipt.sources, []);
+  }
+  assert.deepEqual(accesses, [], 'adapter must defer before any historical source or index read');
+}));
+
+test('on-demand startup, resume and compaction provide locators without forcing prior history', () => fixture(async (root, put, config) => {
+  await put('structured/checkpoint.md', 'OLD CHECKPOINT BODY');
+  await put('raw/history.md', 'SAVED TRANSCRIPT BODY');
+  await put(sessionStatePath('session-fixture'), JSON.stringify({ version: 1, sessionId: 'session-fixture', capturePath: 'raw/history.md', sourceCreated: true }));
+  const demand = { ...config, retrievalMode: 'on-demand', disclosureMode: 'natural', bindings: [{ cwd: '/work/project', checkpoint: 'structured/checkpoint.md' }] };
+  const accesses = [];
+  for (const source of ['startup', 'resume', 'compact', 'fork']) {
+    const output = await runHook(demand, { hook_event_name: 'SessionStart', source, session_id: 'session-fixture', cwd: '/work/project' }, { vaultFactory: observedVault(accesses) });
+    assert.match(context(output), /structured\/checkpoint.md/);
+    assert.doesNotMatch(context(output), /OLD CHECKPOINT BODY|SAVED TRANSCRIPT BODY/);
+    assert.match(context(output), /not retrieved evidence/);
+  }
+  assert.deepEqual(accesses, []);
+}));
+
+test('on-demand history is still available through a separately requested source lookup', () => fixture(async (root, put, config) => {
+  const source = '# Cobalt project decision\nConfirmed: keep the cobalt launch on hold.\n';
+  await put('structured/cobalt.md', source);
+  await refreshContextIndex({ root });
+  const output = await runHook({ ...config, retrievalMode: 'on-demand', disclosureMode: 'natural' }, prompt('What did we decide about cobalt?'));
+  assert.doesNotMatch(context(output), /keep the cobalt launch on hold/);
+  const result = await createVault({ root }).getContext({ query: 'cobalt project decision', limit: 4, maxChars: 4000 });
+  assert.ok(result.results.some((item) => item.path === 'structured/cobalt.md' && item.contentSha256 === digest(source)));
+  assert.match((await createVault({ root }).readText('structured/cobalt.md')).content, /keep the cobalt launch on hold/);
+}));
+
+test('on-demand with explicit prefix mode preserves later model tool reads in correction guidance', () => fixture(async (root, put, config) => {
+  const demand = { ...config, retrievalMode: 'on-demand', disclosureMode: 'prefix' };
+  await put('structured/cobalt.md', '# Cobalt decision\nThe cobalt launch remains on hold.\n');
+  await refreshContextIndex({ root });
+  await runHook(demand, prompt('Use memory to check the cobalt decision.'));
+  const result = await createVault({ root }).getContext({ query: 'cobalt decision', limit: 2 });
+  assert.ok(result.results.some((item) => item.path === 'structured/cobalt.md'));
+  const correction = await runHook(demand, stop('I checked structured/cobalt.md: the launch remains on hold.'));
+  assert.equal(correction.decision, 'block');
+  assert.match(correction.reason, /adapter reads only/);
+  assert.match(correction.reason, /preserve.*model-initiated tool reads/);
+  assert.doesNotMatch(correction.reason, /Coverage is limited to these reads/);
+  const accepted = await runHook(demand, stop('Memory: structured/cobalt.md was read through a model tool; adapter retrieval was deferred. The launch remains on hold.'));
+  assert.deepEqual(accepted, {});
+}));
+
+test('on-demand guidance remains bounded and keeps the relevance decision and tool doorway at minimum size', () => fixture(async (root, put, config) => {
+  for (const maxContextChars of [2000, 4000, 8000]) {
+    const output = await runHook({ ...config, retrievalMode: 'on-demand', disclosureMode: 'natural', maxContextChars }, prompt('A general question.'));
+    const text = context(output);
+    assert.ok(text.length <= maxContextChars);
+    assert.match(text, /current request and visible conversation/);
+    assert.match(text, /vault_context_get/);
+    assert.match(text, /"status":"deferred"/);
+    assert.match(text, /<\/vault-evidence>/);
+  }
+}));
+
+test('natural replies and structured heartbeats are captured without prefix checks or receipt reads', () => fixture(async (root, put, config) => {
+  const demand = { ...config, retrievalMode: 'on-demand', disclosureMode: 'natural', capture: { enabled: true } };
+  await runHook(demand, prompt('A new general question.'));
+  const accesses = [];
+  const messages = ['Here is the requested answer.', 'Which option would you prefer?', '<heartbeat><decision>DONT_NOTIFY</decision><message>No change.</message></heartbeat>'];
+  for (const [index, message] of messages.entries()) {
+    const output = await runHook(demand, stop(message, { turn_id: `natural-${index}` }), { vaultFactory: observedVault(accesses) });
+    assert.deepEqual(output, {});
+  }
+  assert.equal(accesses.some(([method, relative]) => method === 'getContext' || relative.startsWith('indexes/codex/retrieval/')), false);
+  const captured = await existingCapture(createVault({ root }), 'session-fixture');
+  for (const message of messages) assert.ok(captured.content.includes(message));
+  let factoryCalls = 0;
+  const question = await runHook({ ...demand, vaultRoot: path.join(root, 'missing') }, { hook_event_name: 'PreToolUse', tool_name: 'request_user_input', tool_input: { questions: [{ question: 'Which branch?' }] } }, { vaultFactory: () => { factoryCalls += 1; throw new Error('Must not read the Vault.'); } });
+  assert.deepEqual(question, {});
+  assert.equal(factoryCalls, 0);
+}));
+
+test('on-demand missing-index state is deferred, while unavailable capture remains an honest nonblocking failure', () => fixture(async (root, put, config) => {
+  const demand = { ...config, retrievalMode: 'on-demand', disclosureMode: 'natural' };
+  const noIndex = await runHook(demand, prompt('A standalone question.'));
+  assert.match(context(noIndex), /"status":"deferred"/);
+  assert.doesNotMatch(context(noIndex), /missing-index|Lookup unavailable/);
+  const unavailable = await runHook({ ...demand, vaultRoot: path.join(root, 'missing'), capture: { enabled: true } }, stop('The answer uses the current question.'));
+  assert.match(unavailable.systemMessage, /context unavailable/);
+  assert.equal(unavailable.decision, undefined);
+  assert.equal(unavailable.reason, undefined);
+  assert.deepEqual(await runHook({ ...demand, vaultRoot: path.join(root, 'missing') }, stop('No capture or memory needed.')), {});
+}));
 
 test('an unbound fresh chat receives navigation and disclosure, never another project index body', () => fixture(async (root, put, config) => {
   await put('AGENTS.md', 'Persistent owner rules.');

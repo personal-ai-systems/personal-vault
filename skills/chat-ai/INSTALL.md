@@ -1,6 +1,6 @@
 # Chat AI: install, verify, export
 
-Version: 0.1.2. Requires Python 3.10+ for the optional management script.
+Version: 0.1.3. Requires Python 3.10+ for the optional management script.
 The canonical source is `skills/chat-ai` in the existing Personal Vault code
 repository. The installed folder is a deployment copy, not another repository.
 This optional client-side integration does not change Vault storage or its API.
@@ -70,7 +70,7 @@ access. No other provider is claimed installed by this package.
 ## Export and Git
 
 ```sh
-python3 scripts/manage.py package --output /absolute/path/to/chat-ai-0.1.2.zip
+python3 scripts/manage.py package --output /absolute/path/to/chat-ai-0.1.3.zip
 python3 -m unittest discover -s tests -v
 git -C ../.. status --short
 git -C ../.. add -- skills/chat-ai docs/chat-ai.md

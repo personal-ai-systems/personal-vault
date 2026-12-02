@@ -93,7 +93,7 @@ export interface VaultContextPassage {
   excerpt: string;
   excerptKind: 'extractive';
   excerptTruncated: boolean;
-  summaries: Array<{ summary: string | null; contexts: string[]; provenance: unknown; reviewState: string; status: string; currentFor: unknown; supersedes: unknown; submittedEvidence: unknown }>;
+  summaries: Array<{ summary: string | null; contexts: string[]; provenance: unknown; reviewState: string; status: string; currentFor: unknown; supersedes: unknown; submittedEvidence: unknown; sourceLocator: { startLine: number; endLine: number } | null; locatorStatus: 'available' | 'not-in-index' | null }>;
   freshness: string;
   score: number;
 }

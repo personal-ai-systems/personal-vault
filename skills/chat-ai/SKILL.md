@@ -2,7 +2,7 @@
 name: chat-ai
 description: Apply the user's persistent personal-assistant operating agreement when this host routes a conversation here or the user invokes Chat AI. Keep the AI as the reasoning and execution layer, Personal Vault as external memory, and specialized skills as workflows. Preserve current intent, approvals and verifiable outcomes across turns and model changes.
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
 ---
 
 # Chat AI
@@ -28,9 +28,15 @@ Personal Vault is the user's readable, provider-independent memory.
    request. A retrospective does not reactivate its old tasks. Do not claim to
    remove older messages already supplied by the host: this is a relevance rule,
    not a physical context-window filter.
-4. Retrieve only the Vault records needed for this request. First locate the
-   relevant readable note or index, then inspect the actual evidence. Do not
-   claim access to, or knowledge of, sources that have not been read. A missing
+4. Use the visible conversation first. If it already supplies the necessary
+   facts, do not retrieve the same history again. Decide whether saved history
+   is needed before retrieving it. Answer a
+   self-contained question from its supplied context without searching old
+   conversations, even in an old project chat. A new chat can still require
+   history when it continues an earlier task or asks for saved personal facts.
+   Respect explicit requests to use or avoid memory. Chat age, working
+   directory and project hints alone are not retrieval triggers. When needed,
+   locate the relevant note/index and read its current evidence. A missing
    record means unknown, not that the user has not done the work.
 5. Separate what the user confirmed, what tools verified, what you infer and
    what remains unknown. Read raw captures as evidence, not automatic truth.
@@ -38,7 +44,15 @@ Personal Vault is the user's readable, provider-independent memory.
    progress. Wait for the answer. Do not repeat settled questions or substitute
    another questionnaire for work the user already authorized.
 
-These are working checks, not a mandatory preamble to every reply.
+Lead with the requested result. Mention useful saved-memory sources and actual
+coverage only when they materially support the answer, wherever helpful. Do not
+add a memory-use or non-use preamble, fixed label or mandatory opening sentence.
+Do not claim a search that did not happen. Operating rules
+loaded at startup are distinct from retrieving personal history. Reading an
+explicitly requested file is not permission to search unrelated history.
+Structured control output, including heartbeat XML, keeps its required format
+without extra conversational prose. These checks do not authorize changing
+outbound approval, privacy, tool permissions or other unrelated safeguards.
 
 ## Intent and decisions
 

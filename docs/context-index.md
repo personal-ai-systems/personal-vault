@@ -129,9 +129,25 @@ annotation was written. For example, this is one JSONL line:
 Use the actual source hash, not the placeholder. A conversation may have several
 context labels. Optional authored relationships include `currentFor`,
 `supersedes` and `submittedEvidence`; these are declarations with provenance,
-not facts inferred by the file indexer. The current annotation attachment is
-source-level; passage-level classifications can be represented by future
-schema extensions rather than claimed as already implemented.
+not facts inferred by the file indexer.
+
+An optional `sourceLocator` names an inclusive supporting line range, for example
+`{"startLine": 12, "endLine": 16}`. Both bounds must be positive safe integers,
+with the end at or after the start, and remain tied to the annotation's source
+hash. With `currentFor`, the locator limits that annotation's relevance boost
+to overlapping indexed passages. An annotation without a locator keeps its
+legacy source-wide boost. Matching annotations provide one current boost,
+not an additive bonus for each annotation.
+
+Returned summaries include `sourceLocator` and `locatorStatus`: `available`
+means at least one retained passage overlaps the range; `not-in-index` means
+no retained passage overlaps it. Neither status proves the whole range was
+retained or establishes the original's length. Metadata-only, capped-away and
+out-of-range locators must not hide the source or invent missing work. Both
+fields are null without a usable locator. Invalid new locators are reported
+per annotation line; malformed locator hints in older caches are ignored.
+These are navigation hints, not access controls or declarations of authority.
+Richer passage-level semantic classifications remain outside this contract.
 
 When an annotation hash does not match, it is retained but marked
 `stale-or-unverified`. Its summary and context boost are not used as current

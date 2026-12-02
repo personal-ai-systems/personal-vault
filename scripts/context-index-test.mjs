@@ -369,3 +369,185 @@ test('context and current declarations cannot crowd out lexical evidence or matc
   const exact = await getContext({ root, query: 'lease' }); assert.ok(exact.results.every((r) => r.path !== 'raw/releases.md'));
   const filename = await getContext({ root, query: 'resume profile' }); assert.equal(filename.results[0].path, 'structured/resume-profile.md');
 }));
+
+test('an authored locator anchors the current boost to its supporting passage, not the whole source', () => fixture(async (root, put) => {
+  // Synthetic wording only. The old paragraph deliberately repeats every query
+  // term while the newer correction says it in different words; without an
+  // anchor the older, more lexical passage wins an otherwise ambiguous file.
+  const header = '# Plan\n\n';
+  const oldParagraph = 'Prior scope statement: alpha beta gamma delta governed the earlier phase.\n\n';
+  const newer = 'The approved current scope is rebuildable indexing with model-independent retrieval.\n';
+  const text = header + oldParagraph + newer;
+  const summary = 'Current scope: alpha beta gamma delta work is approved as rebuildable indexing.';
+  await put('structured/plan.md', text);
+  const annotationPath = 'structured/assistant-infrastructure/context-annotations.jsonl';
+  const anchored = { path: 'structured/plan.md', sourceSha256: sha(text), contexts: ['plan.product'], currentFor: ['plan.product'], summary, reviewState: 'assistant-reviewed', sourceLocator: { startLine: 5, endLine: 5 } };
+  await put(annotationPath, JSON.stringify(anchored) + '\n');
+  await refreshContextIndex({ root });
+  const result = await getContext({ root, query: 'alpha beta gamma delta', contexts: ['plan.product'], limit: 2 });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.results[0].path, 'structured/plan.md');
+  assert.match(result.results[0].excerpt, /approved current scope is rebuildable indexing/);
+  assert.ok(result.results[0].locator.startLine <= 5 && result.results[0].locator.endLine >= 5, 'the returned passage covers the supporting line');
+  const summaryRow = result.results[0].summaries[0];
+  assert.deepEqual(summaryRow.sourceLocator, { startLine: 5, endLine: 5 });
+  assert.equal(summaryRow.locatorStatus, 'available');
+  // A locator is a relevance hint, so an explicitly historical question still
+  // reaches the unanchored older passage; it is never filtered out of reach.
+  const historical = await getContext({ root, query: 'prior scope statement earlier phase', contexts: ['plan.product'], limit: 5 });
+  assert.ok(historical.results.some((r) => /Prior scope statement/.test(r.excerpt)));
+  // The annotation and the source are untouched by reading.
+  assert.equal(await readFile(path.join(root, 'structured/plan.md'), 'utf8'), text);
+  assert.equal(await readFile(path.join(root, annotationPath), 'utf8'), JSON.stringify(anchored) + '\n');
+}));
+
+test('legacy annotations without a locator keep the previous source-wide current boost', () => fixture(async (root, put) => {
+  const header = '# Plan\n\n';
+  const oldParagraph = 'Prior scope statement: alpha beta gamma delta governed the earlier phase.\n\n';
+  const newer = 'The approved current scope is rebuildable indexing with model-independent retrieval.\n';
+  const text = header + oldParagraph + newer;
+  await put('structured/plan.md', text);
+  await put('structured/assistant-infrastructure/context-annotations.jsonl', JSON.stringify({ path: 'structured/plan.md', sourceSha256: sha(text), contexts: ['plan.product'], currentFor: ['plan.product'], summary: 'Current scope: alpha beta gamma delta work is approved as rebuildable indexing.', reviewState: 'assistant-reviewed' }) + '\n');
+  await refreshContextIndex({ root });
+  const result = await getContext({ root, query: 'alpha beta gamma delta', contexts: ['plan.product'], limit: 2 });
+  // Exactly the earlier behaviour: the source-wide boost lifts the lexically
+  // stronger older passage, and no locator fields are invented for it.
+  assert.match(result.results[0].excerpt, /Prior scope statement/);
+  assert.equal(result.results[0].summaries[0].sourceLocator, null);
+  assert.equal(result.results[0].summaries[0].locatorStatus, null);
+}));
+
+test('mixed legacy and anchored annotations never stack the current boost', () => fixture(async (root, put) => {
+  const text = '# Plan\n\nPrior scope statement: alpha beta gamma delta governed the earlier phase.\n\nThe approved current scope is rebuildable indexing with model-independent retrieval.\n';
+  const annotationPath = 'structured/assistant-infrastructure/context-annotations.jsonl';
+  const legacy = { path: 'structured/plan.md', sourceSha256: sha(text), contexts: ['plan.product'], currentFor: ['plan.product'], summary: 'Current scope: alpha beta gamma delta work is approved as rebuildable indexing.', reviewState: 'assistant-reviewed' };
+  const options = { root, query: 'alpha beta gamma delta', contexts: ['plan.product'], limit: 5 };
+  await put('structured/plan.md', text);
+  await put(annotationPath, JSON.stringify(legacy) + '\n');
+  await refreshContextIndex({ root });
+  const baseline = await getContext(options);
+  await put(annotationPath, [legacy, { ...legacy, sourceLocator: { startLine: 5, endLine: 5 } }].map(JSON.stringify).join('\n') + '\n');
+  await refreshContextIndex({ root });
+  const mixed = await getContext(options);
+  assert.match(mixed.results[0].excerpt, /Prior scope statement/);
+  assert.deepEqual(mixed.results.map((r) => ({ locator: r.locator, score: r.score })), baseline.results.map((r) => ({ locator: r.locator, score: r.score })), 'adding an anchor must not double a source-wide current boost');
+  assert.equal(mixed.results[0].summaries.length, 2);
+}));
+
+test('malformed locators in a pre-validation cache remain harmless legacy metadata', () => fixture(async (root, put) => {
+  const text = '# Original\n\nReadable supporting material.\n';
+  const annotationPath = 'structured/assistant-infrastructure/context-annotations.jsonl';
+  const base = { path: 'raw/doc.md', sourceSha256: sha(text), contexts: ['example'], summary: 'Original material.', currentFor: ['example'] };
+  const options = { root, query: 'Original', contexts: ['example'], limit: 5 };
+  await put('raw/doc.md', text);
+  await put(annotationPath, JSON.stringify(base) + '\n');
+  await refreshContextIndex({ root });
+  const baseline = await getContext(options);
+  const [manifest, ...originalSources] = await rows(root);
+  for (const sourceLocator of [
+    { startLine: 1, endLine: 'x' },
+    { startLine: 0, endLine: 2 },
+    { startLine: 4, endLine: 2 },
+    { startLine: 1.5, endLine: 2 },
+    { startLine: 1, endLine: Number.MAX_SAFE_INTEGER + 1 },
+    { startLine: Number.MAX_SAFE_INTEGER + 1, endLine: Number.MAX_SAFE_INTEGER + 1 },
+    [1, 2],
+    null,
+  ]) {
+    // Older versions preserved unknown annotation fields. Recreate that valid
+    // cache envelope directly; refreshing now would correctly reject the row.
+    const raw = JSON.stringify({ ...base, sourceLocator }) + '\n';
+    await put(annotationPath, raw);
+    const sources = structuredClone(originalSources);
+    sources.find((r) => r.path === 'raw/doc.md').annotations[0].sourceLocator = sourceLocator;
+    const contentDigest = sha(JSON.stringify(sources));
+    const header = { ...manifest, annotationsHash: sha(raw), contentDigest, indexRevision: contentDigest.slice(0, 20) };
+    await put('indexes/context-index/index.jsonl', [header, ...sources].map(JSON.stringify).join('\n') + '\n');
+    const result = await getContext(options);
+    assert.equal(result.status, 'ok');
+    assert.equal(result.annotationsFreshness, 'verified');
+    assert.ok(result.results.length);
+    assert.deepEqual(result.results.map((r) => r.score), baseline.results.map((r) => r.score));
+    for (const item of result.results) {
+      assert.equal(item.summaries.length, 1, 'the supported legacy annotation remains available');
+      assert.equal(item.summaries[0].sourceLocator, null, 'invalid cached ranges must not escape into the strict MCP shape');
+      assert.equal(item.summaries[0].locatorStatus, null);
+    }
+  }
+}));
+
+test('a mismatched source hash suppresses a stale locator and its boost', () => fixture(async (root, put) => {
+  const header = '# Plan\n\n';
+  const text = header + 'Prior scope statement: alpha beta gamma delta governed the earlier phase.\n\nThe approved current scope is rebuildable indexing with model-independent retrieval.\n';
+  await put('structured/plan.md', text);
+  await put('structured/assistant-infrastructure/context-annotations.jsonl', JSON.stringify({ path: 'structured/plan.md', sourceSha256: sha('different bytes entirely'), contexts: ['plan.product'], currentFor: ['plan.product'], summary: 'Current scope: alpha beta gamma delta work is approved as rebuildable indexing.', reviewState: 'assistant-reviewed', sourceLocator: { startLine: 5, endLine: 5 } }) + '\n');
+  await refreshContextIndex({ root });
+  const result = await getContext({ root, query: 'alpha beta gamma delta', contexts: ['plan.product'], limit: 2 });
+  assert.match(result.results[0].excerpt, /Prior scope statement/);
+  assert.equal(result.results[0].summaries.length, 0);
+  assert.ok(result.results[0].staleAnnotationCount >= 1);
+}));
+
+test('a locator without currentFor is informational and changes no ranking', () => fixture(async (root, put) => {
+  const header = '# Plan\n\n';
+  const text = header + 'Prior scope statement: alpha beta gamma delta governed the earlier phase.\n\nThe approved current scope is rebuildable indexing with model-independent retrieval.\n';
+  await put('structured/plan.md', text);
+  await put('structured/assistant-infrastructure/context-annotations.jsonl', JSON.stringify({ path: 'structured/plan.md', sourceSha256: sha(text), contexts: ['plan.product'], summary: 'Scope notes.', reviewState: 'assistant-reviewed', sourceLocator: { startLine: 5, endLine: 5 } }) + '\n');
+  await refreshContextIndex({ root });
+  const result = await getContext({ root, query: 'alpha beta gamma delta', contexts: ['plan.product'], limit: 2 });
+  assert.match(result.results[0].excerpt, /Prior scope statement/);
+  assert.equal(result.results[0].summaries[0].locatorStatus, 'available');
+}));
+
+test('capped-away and metadata-only locators report not-in-index without hiding the source', () => fixture(async (root, put) => {
+  const body = ['# Long plan', '', 'alpha beta gamma delta opening.', '', 'filler two.', '', 'filler three.', '', 'alpha beta gamma delta correction lives here.', '', 'filler five.', '', 'filler six.', ''].join('\n');
+  await put('structured/long.md', body);
+  await put('raw/report.pdf', 'binary-ish placeholder');
+  const annotationPath = 'structured/assistant-infrastructure/context-annotations.jsonl';
+  await put(annotationPath, [
+    { path: 'structured/long.md', sourceSha256: sha(body), contexts: ['plan.product'], currentFor: ['plan.product'], summary: 'Long plan scope.', reviewState: 'assistant-reviewed', sourceLocator: { startLine: 9, endLine: 9 } },
+    { path: 'raw/report.pdf', sourceSha256: sha('binary-ish placeholder'), contexts: ['plan.product'], currentFor: ['plan.product'], summary: 'Report scope.', reviewState: 'assistant-reviewed', sourceLocator: { startLine: 3, endLine: 9 } },
+  ].map(JSON.stringify).join('\n') + '\n');
+  await refreshContextIndex({ root, maxPassagesPerFile: 2 });
+  const omitted = await getContext({ root, query: 'alpha beta gamma delta', contexts: ['plan.product'], limit: 3 });
+  assert.equal(omitted.results.some((r) => r.path === 'structured/long.md'), false, 'a locator does not invent a lexical match for capped-away text');
+  const capped = await getContext({ root, query: 'long plan', contexts: ['plan.product'], limit: 3 });
+  const longResult = capped.results.find((r) => r.path === 'structured/long.md');
+  assert.ok(longResult, 'a capped source with a locator is still returned');
+  assert.equal(longResult.summaries[0].locatorStatus, 'not-in-index');
+  assert.deepEqual(longResult.summaries[0].sourceLocator, { startLine: 9, endLine: 9 });
+  assert.equal(capped.passageCoverageComplete, false);
+  const metadata = await getContext({ root, query: 'report scope', contexts: ['plan.product'], limit: 3 });
+  const pdf = metadata.results.find((r) => r.path === 'raw/report.pdf');
+  assert.ok(pdf, 'a metadata-only source stays discoverable');
+  assert.equal(pdf.summaries[0].locatorStatus, 'not-in-index');
+  assert.equal(pdf.contentMode, 'metadata-only');
+  // The index never claims to know a source's length from retained passages.
+  assert.equal(pdf.locator.startLine, null);
+}));
+
+test('an invalid sourceLocator is reported on its own line and does not poison neighbours', () => fixture(async (root, put) => {
+  const source = '# Original\nSource material remains readable.\n';
+  const annotationPath = 'structured/assistant-infrastructure/context-annotations.jsonl';
+  await put('raw/doc.md', source);
+  const base = { path: 'raw/doc.md', sourceSha256: sha(source), contexts: ['example'], summary: 'Valid interpretation.', reviewState: 'unreviewed', currentFor: ['example'] };
+  const raw = [
+    { ...base, sourceLocator: { startLine: 'x', endLine: 4 } },
+    { ...base, sourceLocator: { startLine: 9, endLine: 2 } },
+    { ...base, sourceLocator: { startLine: 0, endLine: 1 } },
+    { ...base, sourceLocator: 'nope' },
+    { ...base, sourceLocator: { startLine: 1, endLine: 2, harmlessExtra: 'kept' } },
+    base,
+  ].map(JSON.stringify).join('\n') + '\n';
+  await put(annotationPath, raw);
+  const refreshed = await refreshContextIndex({ root });
+  assert.deepEqual(refreshed.errors.map((error) => error.line), [1, 2, 3, 4]);
+  const result = await getContext({ root, query: 'Original' });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.results[0].summaries.length, 2);
+  assert.deepEqual(result.results[0].summaries[0].sourceLocator, { startLine: 1, endLine: 2 });
+  assert.equal(result.results[0].summaries[0].locatorStatus, 'available');
+  assert.equal(result.results[0].summaries[1].sourceLocator, null);
+  assert.equal(result.results[0].summaries[1].locatorStatus, null);
+  assert.equal(await readFile(path.join(root, annotationPath), 'utf8'), raw);
+}));

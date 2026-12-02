@@ -15,7 +15,7 @@ Additional interface languages are deferred until there is demand. See the
 [language boundary](docs/product-boundary.md#mvp-language-boundary--7-november-2026).
 
 For shared context across supported local Codex chats, see
-[automatic memory recovery and visible source disclosure](docs/codex-memory.md).
+[on-demand context recovery and source transparency](docs/codex-memory.md).
 This is an optional source-installed client adapter; it is not included in the
 downloadable desktop preview or automatically enabled in every ChatGPT chat.
 

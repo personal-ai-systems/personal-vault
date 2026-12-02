@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { installCodexMemory } from './install-codex-memory.mjs';
+
+const execute = promisify(execFile);
 
 const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'vault-hook-install-')));
 try {
@@ -10,7 +15,8 @@ try {
   const codexHome = path.join(temp, 'client');
   await mkdir(root); await mkdir(codexHome);
   const unrelated = { matcher: 'startup', hooks: [{ type: 'command', command: 'echo unrelated' }] };
-  const initial = JSON.stringify({ description: 'Existing client hooks', hooks: { SessionStart: [unrelated] } });
+  const unrelatedQuestionHook = { matcher: 'request_user_input', hooks: [{ type: 'command', command: 'echo unrelated-question' }] };
+  const initial = JSON.stringify({ description: 'Existing client hooks', hooks: { SessionStart: [unrelated], PreToolUse: [unrelatedQuestionHook] } });
   await writeFile(path.join(codexHome, 'hooks.json'), initial);
   const preview = await installCodexMemory({ root, codexHome });
   assert.equal(preview.mode, 'preview');
@@ -21,13 +27,40 @@ try {
   assert.equal(hooks.description, 'Existing client hooks');
   assert.equal(hooks.hooks.SessionStart.length, 2);
   assert.equal(JSON.parse(await readFile(result.configPath, 'utf8')).capture.enabled, true);
+  assert.equal(result.retrievalMode, 'on-demand');
+  assert.equal(result.disclosureMode, 'natural');
+  assert.deepEqual(hooks.hooks.PreToolUse, [unrelatedQuestionHook]);
+  assert.deepEqual(result.events, ['SessionStart', 'UserPromptSubmit', 'Stop']);
+  assert.match(hooks.hooks.UserPromptSubmit[0].hooks[0].statusMessage, /on demand/);
   assert.equal(JSON.stringify(hooks).includes('trusted_hash'), false);
   const receipt = JSON.parse(await readFile(result.receiptPath, 'utf8'));
   assert.equal(await readFile(receipt.backups[0], 'utf8'), initial);
   const second = await installCodexMemory({ root, codexHome, apply: true });
   assert.deepEqual(second.changedFiles, []);
   assert.equal(second.captureEnabled, true);
+  const legacy = await installCodexMemory({ root, codexHome, apply: true, retrievalMode: 'automatic', disclosureMode: 'prefix' });
+  assert.ok(legacy.events.includes('PreToolUse'));
+  let legacyHooks = JSON.parse(await readFile(legacy.hooksPath, 'utf8'));
+  assert.equal(legacyHooks.hooks.PreToolUse.length, 2);
+  const preserved = await installCodexMemory({ root, codexHome, apply: true });
+  assert.deepEqual(preserved.changedFiles, []);
+  assert.equal(preserved.retrievalMode, 'automatic');
+  assert.equal(preserved.disclosureMode, 'prefix');
+  const demand = await installCodexMemory({ root, codexHome, apply: true, retrievalMode: 'on-demand', disclosureMode: 'natural' });
+  legacyHooks = JSON.parse(await readFile(demand.hooksPath, 'utf8'));
+  assert.deepEqual(legacyHooks.hooks.PreToolUse, [unrelatedQuestionHook], 'switching mode removes only the managed prefix checker');
+  assert.equal(demand.captureEnabled, true);
   const beforeInvalid = await readFile(result.hooksPath, 'utf8');
+  await assert.rejects(installCodexMemory({ root, codexHome, apply: true, retrievalMode: 'guess' }), /retrievalMode/);
+  assert.equal(await readFile(result.hooksPath, 'utf8'), beforeInvalid);
+  await assert.rejects(installCodexMemory({ root, codexHome, apply: true, disclosureMode: 'guess' }), /disclosureMode/);
+  assert.equal(await readFile(result.hooksPath, 'utf8'), beforeInvalid);
+  const cliPath = fileURLToPath(new URL('./install-codex-memory.mjs', import.meta.url));
+  const cli = await execute(process.execPath, [cliPath, '--root', root, '--codex-home', codexHome, '--retrieval-mode', 'automatic', '--disclosure-mode', 'prefix']);
+  assert.equal(JSON.parse(cli.stdout).retrievalMode, 'automatic');
+  assert.equal(JSON.parse(cli.stdout).disclosureMode, 'prefix');
+  assert.equal(await readFile(result.hooksPath, 'utf8'), beforeInvalid, 'CLI preview must not mutate hooks');
+  await assert.rejects(execute(process.execPath, [cliPath, '--root', root, '--codex-home', codexHome, '--retrieval-mode', 'guess']), /retrievalMode/);
   await assert.rejects(installCodexMemory({ root, codexHome, apply: true, bindings: { wrong: 'shape' } }), /bindings/);
   assert.equal(await readFile(result.hooksPath, 'utf8'), beforeInvalid);
   await writeFile(result.hooksPath, '{invalid');
@@ -36,5 +69,5 @@ try {
   const linked = path.join(temp, 'linked');
   await symlink(codexHome, linked, 'junction');
   await assert.rejects(installCodexMemory({ root, codexHome: linked, apply: true }), /symbolic links/);
-  console.log('Codex installer: preview, preservation, backup, idempotency, capture choice, malformed config and symlink tests passed.');
+  console.log('Codex installer: on-demand/natural defaults, explicit legacy modes, managed-checker removal, preservation, backup, idempotency, capture choice, invalid modes/config and symlink tests passed.');
 } finally { await rm(temp, { recursive: true, force: true }); }

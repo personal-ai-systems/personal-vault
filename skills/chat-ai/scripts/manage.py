@@ -11,7 +11,7 @@ import tempfile
 from datetime import datetime, timezone
 import zipfile
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 FILES = (
     ".gitignore", "SKILL.md", "INSTALL.md", "agents/openai.yaml",
     "references/requirements.md", "references/acceptance.md",
@@ -49,7 +49,11 @@ def routing(skill_path, profile=None):
         "Read the full skill at session start, after context compaction/loss, "
         "or after its revision changes; otherwise apply the already-loaded "
         "revision without repetitive file reads. The AI assistant is the Brain; "
-        "Personal Vault is external memory. Respect current intent, scoped "
+        "Personal Vault is external memory. Retrieve saved history on demand, only "
+        "when the current request needs it; a new self-contained question does "
+        "not trigger historical lookup. Lead with the requested result; mention "
+        "useful saved-memory sources only when material, without a mandatory "
+        "memory preamble or fixed label. Respect current intent, scoped "
         "approvals and specialist workflows. An explicit request to execute "
         "the current task here overrides a suggestion to transfer chats; "
         "do not repeat that suggestion as a blocker. Do not claim background "
