@@ -6,9 +6,13 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/zsh</string>
-    <string>-lc</string>
-    <string>exec __REPO_DIR__/deploy/backup-personal-vault-to-google-drive.sh</string>
+    <string>__REPO_DIR__/deploy/backup-personal-vault-to-google-drive.sh</string>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PERSONAL_VAULT_ROOT</key><string>__VAULT_ROOT__</string>
+    <key>PERSONAL_VAULT_CONFIG_DIR</key><string>__CONFIG_DIR__</string>
+  </dict>
   <key>StartInterval</key><integer>3600</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>__VAULT_ROOT__/logs/google-drive-backup.out.log</string>

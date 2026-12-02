@@ -50,6 +50,7 @@
     "test:mcp-smoke": "node scripts/mcp-smoke-test.mjs",
     "test:import-openai": "node scripts/openai-import-test.mjs",
     "test:context": "node scripts/context-smoke-test.mjs",
+    "test:drive-file-copy": "node scripts/drive-file-copy-test.mjs",
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "scan:secrets:history": "node scripts/scan-secrets.mjs --history"
   },

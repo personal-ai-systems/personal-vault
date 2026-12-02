@@ -8,6 +8,113 @@ Assistant. Older mixed-product plans cannot expand its responsibilities.
 
 Personal Vault is a local-first, human-readable folder. The files are the product.
 
+## Publication and archive cleanup — 2 December 2026
+
+The owner now authorizes committing/pushing all pending source changes and
+moving the old full ZIP to recoverable Drive Trash. This supersedes the
+30 November no-commit gate below. Other legacy task archives are outside this
+cleanup. No public installer, desktop build or release publication is included.
+
+The current included-file copy was observed passing its one-way size/hash check
+at 18:05 Sydney with 6,364 matching files and zero differences. A separate Drive
+query verified the specifically selected full ZIP in Trash. These are dated
+observations, not an atomic snapshot or a complete restore test. Later edits
+still require the next copy/check; no guaranteed historical retention is claimed.
+
+The pending context-index source changes also include optional hash-bound
+supporting passage locators. They are relevance hints, not document identities
+or access controls. Publishing them does not activate every client or resume
+other frozen desktop feature work. MCP initialization is aligned with the
+on-demand/result-first guidance; already-connected clients need a reload or
+reconnection to receive new initialization instructions.
+
+Final validation passed: the full `npm test` suite (46 library checks, MCP and
+import smoke fixtures, 28 context-index cases, worker/installer checks and 24
+Codex hook cases), 62 file-copy assertions and 15 Chat AI management tests.
+Whitespace and secret scans passed. Two transitive dependencies were updated
+within their existing compatible ranges (cross-spawn 7.1.2 and hono 4.13.23);
+the final production dependency audit reported zero known vulnerabilities.
+This core has no separate compilation/build step. Tests use temporary Vaults;
+fresh-model behavior, a complete restore and a rebuilt desktop app are not
+claimed. Remote publication is verified separately after pushing; the historical
+sections below describe their own dates.
+
+## Incremental Drive file copy — 30 November 2026
+
+The owner approved ordinary file copying with only changes transferred,
+cancelling scheduled ZIP creation, and explicitly prohibited a commit.
+
+Changed: deploy/backup-personal-vault-to-google-drive.sh, its existing LaunchAgent
+template, deploy/README.md, package.json, scripts/drive-file-copy-test.mjs and the
+document-originals proposal/handoff. The historical script/agent names are
+retained. The same hourly agent runs checksum-based copy/check to a separate
+Files folder; no date-only skip, ZIP generation, cloud deletion or second timer.
+Runtime receipts and the OS advisory lock live outside the copied data.
+
+Verification: 62 actual-script assertions passed with real rclone against
+temporary local endpoints, covering identical-file skip, same-size/same-time
+content edits, source deletion retention, filters/symlinks, dry-run, old-setting
+isolation, overlap guards, lock contention/crash release, and success-receipt
+preservation after copy/check failure. Shell syntax and scoped diff whitespace
+checks passed. The installed agent was observed running the new script. The
+new private Drive folder and individual files were displayed in external
+macOS Chrome; one downloaded source file matched local SHA-256.
+
+Initial whole-folder seeding is still in progress. The script performs its
+one-way size/hash check after transfer and only then advances its success
+receipt. Complete cloud coverage, an unchanged real-Drive rerun and a complete
+restore are not yet verified. Existing archives remain untouched. Local
+deletions/renames retain old remote paths; remote edits can be replaced by the
+local source. This is not retained recovery history or bidirectional sync.
+No commit, push, public release or desktop app rebuild was performed.
+
+## Document originals and references — 30 November 2026
+
+Architecture proposal only: [document-originals-and-references.md](document-originals-and-references.md).
+Reuse ordinary Markdown reference notes; keep one chosen original, optional
+sync replicas and independent recovery material distinct. The existing ZIP
+backup is not a per-file mirror. Preserve path/symlink guards and raw history.
+Target checking, dependency-aware export and a stable-identity cloud mirror
+remain gaps, not implemented features. The proposed three-document pilot is
+synthetic and has not run. Existing read-only paired-UI link-rule checks passed;
+static source review does not establish installed-app or provider acceptance.
+No sourceLocator work, document migration, cloud/account write or release was
+performed. The material gate is references-first versus adding a mirror now;
+references-first is recommended. No prior product boundary is superseded.
+External Chrome review remains unverified: the browser policy rejected the
+local-file URL. No alternate serving or upload route was attempted.
+
+## On-demand context amendment — 22 November 2026
+
+The owner selected on-demand history retrieval and output-first replies. The
+optional Codex adapter now defaults to `retrievalMode: "on-demand"` and
+`disclosureMode: "natural"`: startup/prompt events provide navigation without
+loading a checkpoint, old transcript or index results. The model uses visible
+context first and retrieves missing saved facts through existing tools only
+when needed. Capture remains independent and unchanged.
+
+Natural mode leads with the requested result. Mention actual useful saved-memory
+sources only when material, wherever helpful; do not add a memory-use or non-use
+preamble, fixed label or mandatory opening sentence. Structured control replies
+keep their required format. Automatic retrieval and prefix correction remain explicit
+compatibility modes. This supersedes the default behavior described in the
+dated 7 November sections below, which are retained as implementation history.
+See [codex-memory.md](codex-memory.md) for configuration, validation and the
+separate fresh-host activation gate. No outbound approval or security rule is
+relaxed by this change.
+
+Validation in an isolated checkout with temporary Vaults: `npm test` passed,
+including the installer fixture and all 24 hook cases; Chat AI management tests
+passed 15/15. These prove the adapter's deferred reads, available explicit
+retrieval, natural/structured capture and compatibility modes. They do not prove
+that a fresh desktop model chooses retrieval correctly or that another client
+has loaded the new guidance. The core has no separate compilation/build step.
+
+The coordinator also observed a live prompt-hook receipt reporting on-demand
+retrieval, natural mode, `sources: []` and successful capture. This establishes
+activation for that invocation, not that a fresh model has successfully chosen
+and completed a past-decision lookup or that every client is configured.
+
 ## Tool response compatibility — 7 November 2026
 
 Active in the running service and verified from Moltis, 09:37 Sydney.
