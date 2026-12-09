@@ -131,7 +131,8 @@ test('natural replies and structured heartbeats are captured without prefix chec
   }
   assert.equal(accesses.some(([method, relative]) => method === 'getContext' || relative.startsWith('indexes/codex/retrieval/')), false);
   const captured = await existingCapture(createVault({ root }), 'session-fixture');
-  for (const message of messages) assert.ok(captured.content.includes(message));
+  for (const message of messages.slice(0, 2)) assert.ok(captured.content.includes(message));
+  assert.ok(!captured.content.includes(messages[2]), 'machine heartbeat output is not direct dialogue');
   let factoryCalls = 0;
   const question = await runHook({ ...demand, vaultRoot: path.join(root, 'missing') }, { hook_event_name: 'PreToolUse', tool_name: 'request_user_input', tool_input: { questions: [{ question: 'Which branch?' }] } }, { vaultFactory: () => { factoryCalls += 1; throw new Error('Must not read the Vault.'); } });
   assert.deepEqual(question, {});
@@ -234,7 +235,7 @@ test('missing root and missing index disclose limits and never create a guessed 
   assert.match(context(noIndex), /Missing lookup is not missing memory/);
 }));
 
-test('capture is opt-in, idempotent across repeated events and preserves first date across resume', () => fixture(async (root, put, config) => {
+test('capture is opt-in and replaying an event preserves its first recorded day', () => fixture(async (root, put, config) => {
   const vault = createVault({ root });
   const event = prompt('User-confirmed correction: the selected branch is cobalt.');
   assert.equal((await captureEvent(vault, event, validateConfig(config))).status, 'disabled');
@@ -242,7 +243,7 @@ test('capture is opt-in, idempotent across repeated events and preserves first d
   const enabled = validateConfig({ ...config, capture: { enabled: true } });
   const now = new Date('2026-10-31T13:10:00Z');
   const first = await captureEvent(vault, event, enabled, now);
-  assert.match(first.path, /^raw\/2026\/11\/2026-11-01-codex-[a-f0-9]{16}\.md$/);
+  assert.match(first.path, /^raw\/2026\/11\/01\/[^/]+\.md$/);
   const retry = await captureEvent(vault, event, enabled, new Date('2026-11-03T00:00:00Z'));
   assert.equal(retry.path, first.path); assert.equal(retry.status, 'already-saved');
   await captureEvent(vault, stop('Memory: checkpoint read.\nSaved the selected branch.'), enabled, now);
@@ -252,6 +253,46 @@ test('capture is opt-in, idempotent across repeated events and preserves first d
   assert.match(saved.content, /Earlier history, tool traces, subagents/);
   assert.equal(saved.semanticReview, 'pending');
   assert.equal(saved.checkpointMatchesSource, true);
+}));
+
+test('service prompts and their paired answers create no conversation or pending semantic review', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  for (const [index, content] of [
+    'This is an app-generated request for a suggested next user message. The user did not write this message.\nReturn a suggestion.',
+    '## Memory Writing Agent: Phase 2 (Consolidation)\nMaintain internal memory.',
+    '<heartbeat>\n<automation_id>fixture</automation_id>\n</heartbeat>',
+    '<codex_delegation>Internal task</codex_delegation>',
+  ].entries()) {
+    const extra = { turn_id: `service-${index}` };
+    assert.equal((await captureEvent(vault, prompt(content, extra), enabled)).status, 'service-excluded');
+    assert.equal((await captureEvent(vault, stop('Automatic response that is not human dialogue.', extra), enabled)).status, 'service-excluded');
+  }
+  assert.equal(await existingCapture(vault, 'session-fixture'), null);
+  await assert.rejects(stat(path.join(root, 'raw')), { code: 'ENOENT' });
+  const state = JSON.parse(await readFile(path.join(root, sessionStatePath('session-fixture')), 'utf8'));
+  assert.equal(state.semanticReview, 'not-required');
+  const direct = await captureEvent(vault, prompt('Мой следующий настоящий вопрос.', { turn_id: 'human' }), enabled, new Date('2026-12-10T00:00:00Z'));
+  assert.match(direct.path, /^raw\/2026\/12\/10\/Мой следующий настоящий вопрос\.md$/);
+  const saved = await existingCapture(vault, 'session-fixture');
+  assert.match(saved.content, /Мой следующий настоящий вопрос/);
+  assert.doesNotMatch(saved.content, /app-generated|Automatic response/);
+}));
+
+test('service turns preserve existing raw bytes and cannot erase human dialogue', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  await captureEvent(vault, prompt('Explain this quoted envelope:\n<heartbeat>example</heartbeat>'), enabled);
+  await captureEvent(vault, stop('Here is the explanation and your decision.'), enabled);
+  const before = await existingCapture(vault, 'session-fixture');
+  await captureEvent(vault, prompt('Internal worker task', { turn_id: 'worker', parent_thread_id: 'parent' }), enabled);
+  await captureEvent(vault, stop('Worker-only result', { turn_id: 'worker' }), enabled);
+  const after = await existingCapture(vault, 'session-fixture');
+  assert.equal(after.content, before.content);
+  assert.equal(after.captureSha256, before.captureSha256);
+  assert.equal(after.semanticReview, 'pending');
+  await captureEvent(vault, prompt('A normal question about Arbeitnow and memory maintenance.', { turn_id: 'next-human' }), enabled);
+  assert.match((await existingCapture(vault, 'session-fixture')).content, /normal question about Arbeitnow/);
 }));
 
 test('same-session concurrent writes preserve both messages and an external appended edit', () => fixture(async (root, put, config) => {
@@ -359,4 +400,106 @@ test('CLI emits only valid JSON hook output and rejects oversized input', () => 
   });
   const normal = await cli(JSON.stringify(prompt('continue'))); assert.equal(normal.error, null); assert.equal(normal.stderr, ''); assert.match(context(JSON.parse(normal.stdout)), /missing-index/);
   const oversized = await cli(JSON.stringify(prompt('x'.repeat(2 * 1024 * 1024)))); assert.ok(oversized.error); assert.match(JSON.parse(oversized.stdout).systemMessage, /input limit/);
+}));
+
+test('owner-selected workflow startup reads current checkpoint without an index or reminder', () => fixture(async (root, put, config) => {
+  await put('structured/live.md', '# Current workflow\nNext step: verify the original posting.\n');
+  await put('structured/intent.md', '# Intent\nUse the editable master; preserve submitted history.\n');
+  const owner = { ...config, retrievalMode: 'on-demand', disclosureMode: 'natural', capture: { enabled: false }, bindings: [{ cwd: root, checkpoint: 'structured/live.md', bootstrapSources: ['structured/intent.md'] }] };
+  const output = await runHook(owner, { hook_event_name: 'SessionStart', source: 'startup', session_id: 'fresh-workflow', cwd: root });
+  const text = output.hookSpecificOutput.additionalContext;
+  assert.match(text, /workflow-ready/);
+  assert.match(text, /Next step: verify the original posting/);
+  assert.match(text, /editable master/);
+  assert.ok(text.length <= 3900);
+  const other = await runHook(owner, { hook_event_name: 'SessionStart', session_id: 'unbound-workflow', cwd: root + '-other' });
+  assert.doesNotMatch(other.hookSpecificOutput.additionalContext, /Next step: verify/);
+  await put('structured/live.md', '# Current workflow\nNext step: changed outside capture.\n');
+  const resumed = await runHook(owner, { hook_event_name: 'SessionStart', source: 'compact', session_id: 'fresh-workflow', cwd: root });
+  assert.match(resumed.hookSpecificOutput.additionalContext, /changed outside capture/);
+}));
+
+test('daily capture splits at local midnight, keeps retries in their original day and exposes the latest day', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true, titles: { 'session-fixture': 'Product architecture' } } });
+  const firstEvent = prompt('Before midnight.');
+  const first = await captureEvent(vault, firstEvent, enabled, new Date('2026-12-09T12:59:59Z'));
+  assert.equal(first.path, 'raw/2026/12/09/Product architecture.md');
+  const before = (await vault.readText(first.path)).content;
+  const next = await captureEvent(vault, stop('After midnight.', { turn_id: 'new-day' }), enabled, new Date('2026-12-09T13:00:01Z'));
+  assert.equal(next.path, 'raw/2026/12/10/Product architecture.md');
+  assert.equal((await vault.readText(first.path)).content, before);
+  assert.doesNotMatch((await vault.readText(next.path)).content, /Before midnight/);
+  const retry = await captureEvent(vault, firstEvent, enabled, new Date('2026-12-10T14:00:00Z'));
+  assert.equal(retry.path, first.path);
+  assert.equal(retry.status, 'already-saved');
+  assert.equal((await existingCapture(vault, 'session-fixture')).capturePath, next.path);
+}));
+
+test('continuing a legacy session never changes old raw bytes, even for an old event replay', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const oldEvent = prompt('Already recorded legacy message.');
+  const eventId = digest(JSON.stringify([oldEvent.session_id, oldEvent.turn_id, 'user', oldEvent.prompt]));
+  const oldPath = 'raw/2026/11/legacy.md';
+  const oldSource = `<!-- personal-vault-codex-session:${digest(oldEvent.session_id)} -->\n# Codex conversation\n\n<!-- personal-vault-codex-event:${eventId} -->\nAlready recorded legacy message.\n`;
+  await put(oldPath, oldSource);
+  await put(sessionStatePath(oldEvent.session_id), JSON.stringify({ version: 1, sessionId: oldEvent.session_id, capturePath: oldPath, sourceCreated: true, captureSha256: digest(oldSource), semanticReview: 'pending' }));
+  const enabled = validateConfig({ ...config, capture: { enabled: true, titles: { 'session-fixture': 'Existing chat' } } });
+  assert.equal((await captureEvent(vault, oldEvent, enabled)).path, oldPath);
+  const current = await captureEvent(vault, prompt('New message only.', { turn_id: 'new' }), enabled, new Date('2026-12-09T00:00:00Z'));
+  assert.equal(current.path, 'raw/2026/12/09/Existing chat.md');
+  const migratedState = JSON.parse(await readFile(path.join(root, sessionStatePath(oldEvent.session_id)), 'utf8'));
+  assert.equal(migratedState.legacyCaptureReview.semanticReview, 'pending');
+  assert.equal(migratedState.legacyCaptureReview.sourceSha256, digest(oldSource));
+  assert.equal((await vault.readText(oldPath)).content, oldSource);
+  assert.doesNotMatch((await vault.readText(current.path)).content, /Already recorded legacy message/);
+  assert.equal((await captureEvent(vault, oldEvent, enabled)).path, oldPath);
+  assert.equal((await vault.readText(oldPath)).content, oldSource);
+}));
+
+test('same-title sessions and title changes preserve separate sources and readable safe paths', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  const now = new Date('2026-12-09T00:00:00Z');
+  const a = await captureEvent(vault, prompt('First conversation.', { session_id: 'one', conversation_title: 'Same / title' }), enabled, now);
+  const b = await captureEvent(vault, prompt('Second conversation.', { session_id: 'two', conversation_title: 'Same / title' }), enabled, now);
+  assert.notEqual(a.path, b.path);
+  assert.match(a.path, /Same title\.md$/);
+  assert.match(b.path, /Same title \([a-f0-9]{16}\)\.md$/);
+  assert.doesNotMatch((await vault.readText(a.path)).content, /Second conversation/);
+  const renamed = await captureEvent(vault, stop('Still the same chat.', { session_id: 'one', conversation_title: 'Renamed chat' }), enabled, now);
+  assert.equal(renamed.path, a.path, 'renaming does not split the same day into duplicate sources');
+  assert.throws(() => validateConfig({ ...config, capture: { titles: { bad: 123 } } }), /capture.titles/);
+}));
+
+test('concurrent same-title allocation cannot append into another conversation', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root }); const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  const now = new Date('2026-12-09T00:00:00Z');
+  const results = await Promise.all(['one', 'two'].map(session_id => captureEvent(vault, prompt(`Only ${session_id}.`, { session_id, conversation_title: 'Concurrent title' }), enabled, now)));
+  assert.notEqual(results[0].path, results[1].path);
+  for (const [i, result] of results.entries()) {
+    const body = (await vault.readText(result.path)).content;
+    assert.match(body, new RegExp(`Only ${i === 0 ? 'one' : 'two'}`));
+    assert.doesNotMatch(body, new RegExp(`Only ${i === 0 ? 'two' : 'one'}`));
+  }
+}));
+test('optional host title metadata supplies real names without reading other conversation bodies', () => fixture(async (root, put, config) => {
+ const titleIndex=path.join(root,'host-titles.jsonl');
+ await writeFile(titleIndex,JSON.stringify({id:'session-fixture',thread_name:'Actual host title',updated_at:'2026-12-09T00:00:00Z'})+'\n');
+ const enabled=validateConfig({...config,capture:{enabled:true,titleIndex}});const vault=createVault({root});
+ const first=await captureEvent(vault,prompt('A message.'),enabled,new Date('2026-12-09T00:00:00Z'));
+ assert.equal(first.path,'raw/2026/12/09/Actual host title.md');assert.match((await vault.readText(first.path)).content,/host-title-index/);
+ await writeFile(titleIndex,JSON.stringify({id:'session-fixture',thread_name:'Renamed host title'})+'\n');
+ const second=await captureEvent(vault,prompt('Next day.',{turn_id:'next'}),enabled,new Date('2026-12-10T00:00:00Z'));
+ assert.equal(second.path,'raw/2026/12/10/Renamed host title.md');
+ assert.throws(()=>validateConfig({...config,capture:{titleIndex:'relative'}}),/titleIndex/);
+}));
+test('a persisted daily message recovers after an interrupted receipt write without duplication or day drift', () => fixture(async (root, put, config) => {
+ const real=createVault({root});const enabled=validateConfig({...config,capture:{enabled:true,titles:{'session-fixture':'Recovery chat'}}});
+ const event=prompt('Keep exactly once.');let failed=false;
+ const interrupted={...real,writeText:async(p,body)=>{const result=await real.writeText(p,body);if(!failed){failed=true;throw Error('Simulated interruption after source save.')}return result}};
+ await assert.rejects(captureEvent(interrupted,event,enabled,new Date('2026-12-09T12:59:59Z')),/Simulated/);
+ const recovered=await captureEvent(real,event,enabled,new Date('2026-12-10T00:00:00Z'));
+ assert.equal(recovered.path,'raw/2026/12/09/Recovery chat.md');assert.equal(recovered.status,'already-saved');
+ assert.equal(((await real.readText(recovered.path)).content.match(/## user —/g)||[]).length,1);
 }));

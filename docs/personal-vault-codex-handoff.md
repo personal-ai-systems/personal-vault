@@ -464,3 +464,131 @@ Before accepting a change, ask:
 > If the API and every app disappeared, would the person still have understandable, usable files in their own folder?
 
 If the answer is no, the change does not fit Personal Vault.
+
+## 8 December 2026 — index/MCP recovery and real fresh-chat acceptance
+
+Local changes: context-index read deadlines, isolated bounded refresh child,
+separate successful-reconciliation receipt, explicit index age/freshness,
+per-source live annotation reconciliation and safe symlink skip classification.
+MCP0.6.2 reports a startup fingerprint of adapter/shared-library source bytes and
+exposes freshness fields. Owner-approved local index/MCP services were reloaded.
+Optional Codex workflow bindings now support bounded direct startup sources,
+including explicit partial state when sources are unavailable/budget-omitted.
+Ordinary unbound/on-demand behavior and natural disclosure are preserved.
+
+Validation: full Core suite,30index tests,25hook tests/installer,12context checks,
+worker lifecycle and a deliberately suspended refresh/deadline/recovery fixture.
+Actual local MCP initialization/tool reads verified current natural instructions
+and fresh index state. Two real fresh local project chats recovered workflow
+sources without read-memory reminders; one checked a current original/document
+hash, the other performed discovery. Exact private run receipts and results stay
+outside public source. See context-recovery-repair.md for contract/limits.
+
+Job Search portable repository adds executable current-input preflight and
+known-feed observations without recreating cards/changing application status;
+16discovery/preflight fixtures passed. Public code and private installation are
+separate: selected existing owner installations/binding were updated explicitly.
+No release, remote-client migration or universal memory behavior is claimed.
+Code remains local/uncommitted pending the owner's publication decision.
+
+## 9 December 2026 (Sydney) — direct-dialogue capture and quiet Recent
+
+The owner approved excluding automatic service sessions while preserving all old
+files. `integrations/codex/capture.mjs` now rejects known host suggestion,
+memory-maintenance and heartbeat/delegation envelopes, and remembers excluded
+turn IDs so their final answers cannot create an orphan conversation. Explicit
+subagent metadata uses the same paired-turn exclusion. Excluded-only checkpoints
+have no raw file and no pending semantic review. A later human turn can still
+start a normal dated capture. Unknown formats remain visible/capturable.
+
+`scripts/codex-hooks-test.mjs` adds temporary-root regressions for service prompt/
+answer pairs, later real dialogue, quoted terminology, explicit worker origins
+and exact preservation of existing raw bytes. The full Core suite passed; the
+final focused hook rerun passed 27 tests; the secret scan passed. The active
+local Codex hook command points to this working tree, so new hook invocations
+load the filter without an MCP restart.
+
+The paired UI implements presentation-only legacy filtering and readable
+conversation previews; see its `docs/simple-ui-redesign-handoff.md` for source,
+rendered desktop and actual Chrome acceptance. No original conversation was
+deleted, moved or rewritten. Source changes remain local/uncommitted, with no
+push, public release or replacement of the installed desktop app.
+
+## 9 December 2026 (Sydney) — daily capture enabled, history dry-run only
+
+The owner approved day → conversation → messages and explicitly withheld
+historical application pending a dry-run. New local Codex capture now writes
+readable `raw/YYYY/MM/DD/<title>.md` files, with conversation identity, labelled
+observed time and message provenance in Markdown comments. Legacy session files
+are read only. Stable event/day receipts prevent duplicate retries after
+midnight or an interrupted source save; same-title concurrent sessions remain
+separate. Review metadata for legacy and earlier daily sources is preserved.
+
+The optional owner-selected host title JSONL and ID/title map supply titles;
+unknown origins/titles remain explicit. This changes the existing local Codex
+adapter, not automatic registration or capture in every other provider.
+The paired UI accepts the daily envelope and calendar folder without losing
+legacy visibility, source editing or original-file access.
+
+New files: integrations/codex/transcript.mjs,
+integrations/codex/conversation-dry-run.mjs, scripts/conversation-dry-run.mjs,
+scripts/conversation-dry-run-test.mjs. The CLI is read-only, rejects output
+inside the selected Vault and has no apply mode. It supports existing timestamped
+bulk chatgpt-export files as well as legacy/new Codex captures. Important audit
+correction: the bulk exporter preserves message dates; the simpler Core
+openai-export importer drops them. Assistant channel/ID/branch recovery may
+still require the original provider JSON, even when daily dates are available.
+
+Tests include midnight/DST-offset grouping, same-title concurrency, legacy raw
+byte preservation, interrupted-save recovery, source/message hashes, explicit
+missing dates, protected metadata-only scopes, symlink exclusion and concurrent
+source-change rejection. Full Core suite and paired UI tests/build passed;
+rendered source-desktop QA accepted the new daily source on a temporary Vault.
+The known Next dependency security warning remains separate; dependencies were
+not changed by this capture repair. Source, configured local hooks and a tested
+source app are separate from an installed/released desktop bundle.
+
+Private history dry-run and exact Chrome handoff are recorded with the owner
+project assets. No active historical day index was published, old raw file
+modified, commit/push performed, installer replaced or new timer created.
+
+## 9 December 2026 — approved all-month conversation navigation
+
+The owner approved the December app demonstration and requested the same
+navigation for every affected month. The earlier dry-run-only gate is superseded
+for derived daily navigation; raw migration/deletion remains unauthorized.
+
+Core changes in this continuation:
+
+- `lib/conversation-index.mjs`: opt-in, source-linked day/chat/message index;
+  no duplicated message bodies, stable identities, title collision separation,
+  known service exclusions, exact event deduplication, preserved meaningful
+  versions, protected/symlink exclusions, source races withheld, atomic index and
+  prior-version retention, verified incremental cache and freshness receipt.
+- `integrations/codex/transcript.mjs`: exact UTF-16 content spans for both
+  supported saved transcript formats. Whole-source and message hashes remain
+  mandatory; missing times/channels are explicit limits.
+- `scripts/conversation-index.mjs`: explicit opt-in publication against a named
+  root. `scripts/context-index.mjs`: the existing worker maintains an enabled
+  view, under its existing child deadline. No second timer or model/API call.
+- `scripts/conversation-index-test.mjs`: eight temporary-Vault tests.
+  Existing worker test now verifies daily navigation and an external source edit.
+- `docs/daily-conversations.md`, capture docs and the proposal record the final
+  local contract. Public docs contain no user corpus or private locators.
+
+Paired UI changes: generic-MCP-backed `lib/conversation-navigation.mjs`, existing
+Files adapters, FileBrowser/FolderTree/Sidebar and page state. Under raw, Daily
+conversations browses year/month/day/chat; Original files retains the real tree.
+Synthetic conversations are read-only, open actual source files, resolve relative
+attachments from each message's original source, and reject stale/corrupt locators.
+Four reader tests and a rendered desktop fixture cover navigation, original mode,
+source edits and missing/corrupt indexes. Other Vault sections keep their scope.
+
+Verification: full Core tests, full UI tests, production UI build, eight index
+cases, four reader cases, existing worker suite with enabled-view additions,
+rendered source-desktop suite (including DESKTOP_DAILY_CONVERSATIONS_OK), secret
+scan and whitespace checks passed. The rendered source desktop uses the existing
+pinned MCP package to verify generic-read compatibility; it is not acceptance of
+a newly signed/installed release. Exact corpus counts, source checks, running
+worker receipt, current Chrome review URL and backup status are in the private
+project checkpoint. No source migration, commit/push or installed-app replacement.

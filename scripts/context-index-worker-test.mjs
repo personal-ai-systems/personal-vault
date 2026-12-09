@@ -145,6 +145,24 @@ try {
   assert.equal((await stat(indexFile)).mtimeMs, mtimeBefore, 'idle reconciliation does not rewrite the index');
   assert.equal(events.filter((event) => event.event === 'context-index-error').length, 0);
 
+  // Daily navigation is opt-in and maintained by this same worker, including
+  // changes written outside the capture adapter. No second process is scheduled.
+  await mkdir(path.join(root, 'indexes/conversations'), { recursive: true });
+  await writeFile(path.join(root, 'indexes/conversations/config.json'), JSON.stringify({ version: 1, enabled: true, timeZone: 'Australia/Sydney', titles: { chat: 'Worker chat' } }));
+  const transcript = (text) => `<!-- personal-vault-codex-session:${digest('chat')} -->\n# Codex conversation\n\nSession: "chat"\n\n<!-- personal-vault-codex-event:${digest(JSON.stringify(['chat','turn','user',text]))} -->\n## user — 2026-11-30T13:00:01Z\n\nProvenance: ${JSON.stringify({turnId:'turn',contentSha256:digest(text)})}\n\n${text}\n`;
+  const beforeConversation = events.length;
+  await writeFile(path.join(root, 'raw/chat.md'), transcript('Daily worker marker.'));
+  const daily = await waitForEvent(beforeConversation, event => event.event === 'context-index-refresh' && event.conversations?.counts?.datedMessages === 1);
+  const dailyIndex = JSON.parse(await readFile(path.join(root, 'indexes/conversations/index.json'), 'utf8'));
+  assert.equal(dailyIndex.groups[0].date, '2026-12-01');
+  assert.equal(dailyIndex.groups[0].title, 'Worker chat');
+  assert.equal(daily.event.conversations.rawWrites, 0);
+  const beforeConversationEdit = events.length;
+  await writeFile(path.join(root, 'raw/chat.md'), transcript('Edited daily marker.'));
+  await waitForEvent(beforeConversationEdit, event => event.event === 'context-index-refresh' && event.conversations?.changed === true);
+  const editedDailyIndex = JSON.parse(await readFile(path.join(root, 'indexes/conversations/index.json'), 'utf8'));
+  assert.equal(editedDailyIndex.groups[0].messages[0].contentSha256, digest('Edited daily marker.'));
+
   // Closing the hosting client's IPC channel is graceful on Windows too;
   // child.kill('SIGTERM') there is an unconditional process termination.
   child.disconnect();

@@ -103,6 +103,8 @@ export interface VaultContextResult {
   results: VaultContextPassage[];
   indexRevision?: string;
   builtAt?: string;
+  checkedAt?: string;
+  indexFreshness?: 'fresh' | 'stale';
   annotationsFreshness?: string;
   coverageComplete?: boolean;
   passageCoverageComplete?: boolean;

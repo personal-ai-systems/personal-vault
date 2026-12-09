@@ -35,16 +35,19 @@
     "docs/personal-vault-target-state-review.md",
     "LICENSE",
     "README.md",
-    "AGENTS.md"
+    "AGENTS.md",
+    "docs/daily-conversations.md",
+    "docs/context-recovery-repair.md"
   ],
   "scripts": {
     "mcp:vault": "node mcp/personal-vault-server.mjs",
     "import:openai": "node scripts/import-openai-export.mjs",
-    "test": "npm run test:lib && npm run test:mcp-smoke && npm run test:import-openai && npm run test:context-index && npm run test:context-index-worker && npm run test:codex-memory",
+    "test": "npm run test:lib && npm run test:mcp-smoke && npm run test:import-openai && npm run test:context-index && npm run test:context-index-worker && npm run test:codex-memory && npm run test:conversation-dry-run && npm run test:conversation-index",
+    "test:conversation-dry-run": "node scripts/conversation-dry-run-test.mjs",
     "test:codex-memory": "node scripts/codex-memory-install-test.mjs && node scripts/codex-hooks-test.mjs",
     "codex:memory:install": "node scripts/install-codex-memory.mjs",
     "test:context-index": "node scripts/context-index-test.mjs",
-    "test:context-index-worker": "node scripts/context-index-worker-test.mjs",
+    "test:context-index-worker": "node scripts/context-index-worker-test.mjs && node scripts/context-index-deadline-test.mjs",
     "index:context": "node scripts/context-index.mjs",
     "test:lib": "node scripts/lib-smoke-test.mjs",
     "test:mcp-smoke": "node scripts/mcp-smoke-test.mjs",
@@ -52,7 +55,8 @@
     "test:context": "node scripts/context-smoke-test.mjs",
     "test:drive-file-copy": "node scripts/drive-file-copy-test.mjs",
     "scan:secrets": "node scripts/scan-secrets.mjs",
-    "scan:secrets:history": "node scripts/scan-secrets.mjs --history"
+    "scan:secrets:history": "node scripts/scan-secrets.mjs --history",
+    "test:conversation-index": "node scripts/conversation-index-test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",

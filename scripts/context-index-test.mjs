@@ -317,7 +317,7 @@ test('explicit currentFor declaration beats a newer dated snapshot for the match
   assert.equal(result.results[0].summaries[0].reviewState, 'assistant-reviewed');
 }));
 
-test('annotation edits withdraw old summaries, aliases and current ranking before refresh', () => fixture(async (root, put) => {
+test('annotation edits replace summaries per source revision without waiting for refresh', () => fixture(async (root, put) => {
   const text = '# Resume\nUnchanged source material.\n';
   const annotationPath = 'structured/assistant-infrastructure/context-annotations.jsonl';
   await put('structured/selected.md', text); await put('raw/newer.md', text);
@@ -331,9 +331,9 @@ test('annotation edits withdraw old summaries, aliases and current ranking befor
   const edited = await getContext({ root, query: 'Resume', contexts: ['career.cv'] });
   assert.equal(edited.annotationsFreshness, 'annotations-changed');
   assert.ok(edited.warnings.some((w) => w.path === annotationPath && w.reason === 'annotations-changed'));
-  assert.equal(edited.results[0].path, 'raw/newer.md');
+  assert.equal(edited.results[0].path, original.path);
   const selected = edited.results.find((r) => r.path === original.path);
-  assert.deepEqual(selected.summaries, []); assert.deepEqual(selected.contexts, []); assert.equal(selected.freshness, 'verified'); assert.equal(selected.staleAnnotationCount, 1);
+  assert.equal(selected.summaries[0].summary, 'Corrected authored interpretation.'); assert.deepEqual(selected.contexts, ['career.cv']); assert.equal(selected.freshness, 'verified');
   assert.equal((await getContext({ root, query: 'ObsoleteAlias' })).totalCandidates, 0);
   await assert.rejects(() => getContext({ root, query: 'Resume', contexts: ['career.cv'], limit: 1, cursor: before.nextCursor }), /stale/);
   await refreshContextIndex({ root }); const refreshed = await getContext({ root, query: 'Resume', contexts: ['career.cv'] });
@@ -550,4 +550,33 @@ test('an invalid sourceLocator is reported on its own line and does not poison n
   assert.equal(result.results[0].summaries[1].sourceLocator, null);
   assert.equal(result.results[0].summaries[1].locatorStatus, null);
   assert.equal(await readFile(path.join(root, annotationPath), 'utf8'), raw);
+}));
+
+test('index age is explicit and a successful idle reconciliation renews its separate receipt', () => fixture(async (root, put) => {
+  await put('raw/current.md', '# Current\nEvidence.');
+  await refreshContextIndex({ root });
+  const receipt = path.join(root, 'indexes/context-index/freshness.json');
+  const first = JSON.parse(await readFile(receipt, 'utf8'));
+  await writeFile(receipt, JSON.stringify({ ...first, checkedAt: '2000-01-01T00:00:00Z' }));
+  assert.equal((await getContext({ root, query: 'Evidence' })).indexFreshness, 'stale');
+  const bytes = await readFile(path.join(root, 'indexes/context-index/index.jsonl'), 'utf8');
+  await refreshContextIndex({ root });
+  assert.equal((await getContext({ root, query: 'Evidence' })).indexFreshness, 'fresh');
+  assert.equal(await readFile(path.join(root, 'indexes/context-index/index.jsonl'), 'utf8'), bytes);
+}));
+
+test('editing one annotation retains independent hash-matched summaries and skips symlinks honestly', () => fixture(async (root, put) => {
+  const a = '# A\nFirst original.', b = '# B\nSecond original.';
+  await put('raw/a.md', a); await put('raw/b.md', b);
+  const ap = 'structured/assistant-infrastructure/context-annotations.jsonl';
+  const first = { path: 'raw/a.md', sourceSha256: sha(a), summary: 'First review' };
+  const second = { path: 'raw/b.md', sourceSha256: sha(b), summary: 'Independent review' };
+  await put(ap, [first, second].map(JSON.stringify).join('\n'));
+  await symlink(path.join(root, 'raw/a.md'), path.join(root, 'raw/link.md'));
+  const indexed = await refreshContextIndex({ root });
+  assert.equal(indexed.complete, true);
+  assert.ok(indexed.skipped.some(x => x.reason === 'symbolic-link'));
+  await put(ap, [ { ...first, summary: 'Corrected first review' }, second].map(JSON.stringify).join('\n'));
+  const result = await getContext({ root, query: 'Second' });
+  assert.equal(result.results.find(x => x.path === 'raw/b.md').summaries[0].summary, 'Independent review');
 }));

@@ -51,10 +51,18 @@ export function validateConfig(input) {
     if (!binding || typeof binding.cwd !== 'string' || !path.isAbsolute(binding.cwd)) throw new Error('Each binding requires an absolute cwd.');
     if (binding.checkpoint !== undefined && typeof binding.checkpoint !== 'string') throw new Error('Binding checkpoint must be a Vault-relative path.');
     if (binding.checkpoint !== undefined) validateRelative(binding.checkpoint);
+    if (binding.bootstrapSources !== undefined) {
+      if (!Array.isArray(binding.bootstrapSources) || binding.bootstrapSources.length > 8) throw new Error('bootstrapSources must contain at most eight paths.');
+      binding.bootstrapSources.forEach(validateRelative);
+    }
     if (binding.contexts !== undefined && (!Array.isArray(binding.contexts) || binding.contexts.some((item) => typeof item !== 'string'))) throw new Error('Binding contexts must be strings.');
   }
   if (input.capture !== undefined && (!input.capture || typeof input.capture !== 'object' || (input.capture.enabled !== undefined && typeof input.capture.enabled !== 'boolean'))) throw new Error('capture.enabled must be true or false.');
-  return { version: 1, vaultRoot: input.vaultRoot, timeZone, maxContextChars, retrievalMode, disclosureMode, entrypoints, bindings, capture: { enabled: input.capture?.enabled === true } };
+  const titles = input.capture?.titles || {};
+  if (!titles || typeof titles !== 'object' || Array.isArray(titles) || Object.keys(titles).length > 1000 || Object.entries(titles).some(([id, title]) => !id || typeof title !== 'string' || !title.trim() || title.length > 300)) throw new Error('capture.titles must map at most 1000 conversation IDs to nonempty titles of at most 300 characters.');
+  const titleIndex = input.capture?.titleIndex;
+  if (titleIndex !== undefined && (typeof titleIndex !== 'string' || !path.isAbsolute(titleIndex))) throw new Error('capture.titleIndex must be an absolute path to the host-selected title metadata file.');
+  return { version: 1, vaultRoot: input.vaultRoot, timeZone, maxContextChars, retrievalMode, disclosureMode, entrypoints, bindings, capture: { enabled: input.capture?.enabled === true, titles, ...(titleIndex ? { titleIndex } : {}) } };
 }
 
 export async function loadConfig(configPath) {
@@ -181,6 +189,25 @@ function onDemandContext(config, event, capture) {
   }, config.maxContextChars);
 }
 
+async function bootstrapContext(vault, config, event, capture) {
+  const binding = matchingBinding(config, event.cwd);
+  const records = [], warnings = [];
+  const paths = [...new Set([binding.checkpoint, ...binding.bootstrapSources].filter(Boolean))];
+  for (const relative of paths) {
+    try {
+      const source = await vault.readText(relative);
+      records.push(sourceRecord(source.path, source.content, 'workflow-startup-source', relative === binding.checkpoint ? 800 : 420));
+    } catch (error) { warnings.push({ path: relative, reason: error.code || 'source-unavailable' }); }
+  }
+  const header = ['Personal Vault workflow startup.', NATURAL_DISCLOSURE,
+    'Owner-selected current workflow sources, read directly. Resolve original task state, document selectors and approvals before action. Excerpts are partial evidence; expand original files when needed.',
+    `Vault root: ${safeJson(config.vaultRoot)}.`].join('\n');
+  const status = { status: warnings.length ? 'workflow-partial' : 'workflow-ready', automaticHistoryRead: true, retrievalMode: 'workflow-startup', warnings, capture: capture?.status };
+  let output = boundedContext(header, records, status, Math.min(config.maxContextChars, 3900));
+  if (output.status.recordsOmitted) output = boundedContext(header, records, { ...status, status: 'workflow-partial', warnings: [...warnings, { reason: 'startup-budget-omitted-sources-read-originals' }] }, Math.min(config.maxContextChars, 3900));
+  return output;
+}
+
 async function recoverContext(vault, config, event, capture) {
   const binding = matchingBinding(config, event.cwd);
   const records = [];
@@ -261,7 +288,9 @@ export async function runHook(inputConfig, event, { now = new Date(), vaultFacto
       const messages = [captureError && `Personal Vault capture failed: ${captureError}`, badDisclosure && 'Personal Vault: the required memory disclosure is still missing after one correction; the hook will not loop.'];
       return messages.some(Boolean) ? { systemMessage: messages.filter(Boolean).join(' ') } : {};
     }
-    const recovery = config.retrievalMode === 'on-demand' ? onDemandContext(config, event, capture) : await recoverContext(vault, config, event, capture);
+    const binding = matchingBinding(config, event.cwd);
+    const workflowStartup = event.hook_event_name === 'SessionStart' && binding?.bootstrapSources?.length;
+    const recovery = workflowStartup ? await bootstrapContext(vault, config, event, capture) : config.retrievalMode === 'on-demand' ? onDemandContext(config, event, capture) : await recoverContext(vault, config, event, capture);
     await saveReceipt(vault, event, recovery, now);
     return {
       ...(captureError ? { systemMessage: `Personal Vault capture failed: ${captureError}` } : {}),

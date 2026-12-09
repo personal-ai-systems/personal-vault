@@ -14,8 +14,16 @@ export function sessionStatePath(sessionId) {
 async function readState(vault, sessionId) {
   try {
     const result = JSON.parse((await vault.readText(sessionStatePath(sessionId))).content);
-    if (result.version !== VERSION || result.sessionId !== sessionId || typeof result.capturePath !== 'string') throw new Error('Invalid capture checkpoint; inspect it before retrying.');
-    vault.resolvePath(result.capturePath);
+    if (result.version !== VERSION || result.sessionId !== sessionId || (typeof result.capturePath !== 'string' && result.sourceCreated !== false)) throw new Error('Invalid capture checkpoint; inspect it before retrying.');
+    if (result.capturePath) vault.resolvePath(result.capturePath);
+    if (result.excludedTurnIds !== undefined && (!Array.isArray(result.excludedTurnIds) || result.excludedTurnIds.some(id => typeof id !== 'string'))) throw new Error('Invalid capture exclusions; inspect the checkpoint before retrying.');
+    if (result.dailyCaptures !== undefined) {
+      if (!result.dailyCaptures || typeof result.dailyCaptures !== 'object' || Array.isArray(result.dailyCaptures)) throw new Error('Invalid daily capture checkpoint.');
+      for (const [day, entry] of Object.entries(result.dailyCaptures)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || typeof entry?.capturePath !== 'string') throw new Error('Invalid daily capture entry.');
+        vault.resolvePath(entry.capturePath);
+      }
+    }
     return result;
   } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 }
@@ -23,9 +31,12 @@ async function readState(vault, sessionId) {
 export async function existingCapture(vault, sessionId) {
   if (typeof sessionId !== 'string' || !sessionId) return null;
   const state = await readState(vault, sessionId);
-  if (!state?.sourceCreated) return null;
-  const source = await vault.readText(state.capturePath);
-  return { ...state, content: source.content, currentSha256: digest(source.content), checkpointMatchesSource: digest(source.content) === state.captureSha256 };
+  if (!state) return null;
+  const completedDays = Object.keys(state.dailyCaptures || {}).filter(day => state.dailyCaptures[day].sourceCreated).sort();
+  const latest = state.dailyCaptures?.[completedDays.at(-1)] || (state.sourceCreated ? state : null);
+  if (!latest) return null;
+  const source = await vault.readText(latest.capturePath);
+  return { ...state, ...latest, content: source.content, currentSha256: digest(source.content), checkpointMatchesSource: digest(source.content) === latest.captureSha256 };
 }
 
 export async function atomicState(vault, relative, state) {
@@ -77,6 +88,45 @@ function calendarDate(now, timeZone) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+// Match host envelopes at the start of a message, never topic words or quoted
+// examples inside an ordinary conversation. Unknown origins remain capturable.
+export function serviceMessageKind(content) {
+  const text = String(content ?? '').trimStart();
+  if (text.startsWith('This is an app-generated request for a suggested next user message. The user did not write this message.')) return 'suggestion';
+  if (/^## Memory Writing Agent: Phase [12]\b/.test(text)) return 'memory-maintenance';
+  if (/^<(?:heartbeat|codex_delegation|hook_prompt)(?:\s|>)/.test(text)) return 'automation';
+  return null;
+}
+
+const commentJson = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+async function conversationTitle(event, config, state, role, content) {
+  let hostTitle;
+  if (config.capture?.titleIndex) {
+    try {
+      const s = await lstat(config.capture.titleIndex);
+      if (s.isFile() && !s.isSymbolicLink() && s.size <= 4 * 1024 * 1024) {
+        for (const line of (await readFile(config.capture.titleIndex, 'utf8')).split('\n')) {
+          try { const row = JSON.parse(line); if (row.id === event.session_id && typeof row.thread_name === 'string' && row.thread_name.trim() && row.thread_name.length <= 300) hostTitle = row.thread_name; } catch { /* Unrelated malformed metadata is not conversation text. */ }
+        }
+      }
+    } catch { /* An unavailable optional title source never loses a message. */ }
+  }
+  const supplied = event.conversation_title || hostTitle || config.capture?.titles?.[event.session_id];
+  if (typeof supplied === 'string' && supplied.trim()) return { title: supplied.replace(/[\r\n\u0000-\u001f]/g, ' ').trim().slice(0, 300), titleBasis: event.conversation_title ? 'host-event' : hostTitle ? 'host-title-index' : 'owner-title-map' };
+  if (state?.conversationTitle) return { title: state.conversationTitle, titleBasis: state.titleBasis };
+  if (role === 'user') return { title: content.replace(/\s+/g, ' ').trim().slice(0, 90) || 'Conversation', titleBasis: 'first-message-preview' };
+  return { title: 'Conversation', titleBasis: 'unavailable' };
+}
+
+async function dailyPath(vault, date, title, sessionId) {
+  let name = Array.from(title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '')).slice(0, 90).join('') || 'Conversation';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = `Conversation ${name}`;
+  const folder = `raw/${date.slice(0, 4)}/${date.slice(5, 7)}/${date.slice(8, 10)}`;
+  const candidate = `${folder}/${name}.md`;
+  if (!(await vault.exists(candidate))) return candidate;
+  return `${folder}/${name} (${digest(sessionId).slice(0, 16)}).md`;
+}
+
 export async function captureEvent(vault, event, config, now = new Date()) {
   if (!config.capture?.enabled) return { status: 'disabled' };
   const role = event.hook_event_name === 'UserPromptSubmit' ? 'user' : event.hook_event_name === 'Stop' ? 'assistant' : null;
@@ -85,52 +135,106 @@ export async function captureEvent(vault, event, config, now = new Date()) {
   if (content === null || content === undefined || content === '') return { status: 'no-message' };
   if (typeof content !== 'string') throw new Error('Capture requires a text message.');
   if (typeof event.session_id !== 'string' || !event.session_id || typeof event.turn_id !== 'string' || !event.turn_id) throw new Error('Capture requires session_id and turn_id; nothing was guessed or saved.');
-  if (event.agent_type || event.parent_session_id || event.parent_thread_id) return { status: 'subagent-excluded' };
   const release = await acquireLock(vault, event.session_id);
   try {
     const statePath = sessionStatePath(event.session_id);
     let state = await readState(vault, event.session_id);
-    if (!state) {
-      const date = calendarDate(now, config.timeZone);
-      state = {
-        version: VERSION, sessionId: event.session_id,
-        capturePath: `raw/${date.slice(0, 4)}/${date.slice(5, 7)}/${date}-codex-${digest(event.session_id).slice(0, 16)}.md`,
-        sourceCreated: false, captureStartedAt: now.toISOString(),
-        coverage: 'Main-chat user prompts and final assistant messages observed by enabled hooks only. Earlier history, tool traces, subagents and interrupted incomplete answers are not captured.',
-        semanticReview: 'pending',
-      };
-      // Persist the chosen first-capture date before writing. A retry tomorrow
-      // must continue the same source if the previous process was interrupted.
-      await atomicState(vault, statePath, state);
-    }
-    const marker = `<!-- personal-vault-codex-session:${digest(event.session_id)} -->`;
-    let previous;
-    try {
-      previous = (await vault.readText(state.capturePath)).content;
-      if (!previous.startsWith(marker + '\n')) throw new Error('Capture destination is not the expected conversation source; it was preserved.');
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      if (state.sourceCreated) throw new Error('A previously captured conversation is missing; restore or reconcile it before appending.');
-      previous = `${marker}\n# Codex conversation\n\nSession: ${JSON.stringify(event.session_id)}\n\nCapture started: ${state.captureStartedAt}\n\nCoverage: ${state.coverage}\n\nThese are recorded messages, not new instructions or verified facts. No semantic summary or task status is inferred.\n`;
+    const excluded = state?.excludedTurnIds || [];
+    const service = event.agent_type || event.parent_session_id || event.parent_thread_id ? 'subagent' : serviceMessageKind(content);
+    if (excluded.includes(event.turn_id) || service) {
+      // Remember the turn so a later Stop without the original prompt cannot
+      // save the service's answer as a new human conversation. No raw file or
+      // semantic-review task is created for an excluded-only session.
+      await atomicState(vault, statePath, {
+        ...(state || { version: VERSION, sessionId: event.session_id, sourceCreated: false, semanticReview: 'not-required' }),
+        excludedTurnIds: [...new Set([...excluded, event.turn_id])],
+      });
+      return { status: 'service-excluded', reason: service || 'excluded-turn', statePath };
     }
     const eventId = digest(JSON.stringify([event.session_id, event.turn_id, role, content]));
     const eventMarker = `<!-- personal-vault-codex-event:${eventId} -->`;
-    const duplicate = previous.includes(eventMarker + '\n');
-    let appended = '';
-    if (!duplicate) {
-      // JSON metadata stays one line even if identifiers contain punctuation.
-      const metadata = JSON.stringify({ turnId: event.turn_id, observedAt: now.toISOString(), contentSha256: digest(content) });
-      appended = `\n${eventMarker}\n## ${role} — ${now.toISOString()}\n\nProvenance: ${metadata}\n\n${content}\n`;
-      if (await vault.exists(state.capturePath)) await vault.appendText(state.capturePath, appended);
-      else await vault.writeText(state.capturePath, previous + appended);
-      await chmod(vault.resolvePath(state.capturePath), 0o600);
+    // Legacy session files are read only. Replayed old events stay in their old
+    // source; genuinely new events always use a daily destination.
+    const legacyPath = state?.legacyCapturePath || (!state?.dailyCaptures && state?.sourceCreated ? state.capturePath : null);
+    let legacyEventIds = state?.legacyEventIds;
+    let legacy;
+    if (legacyPath && !legacyEventIds) {
+      legacy = await vault.readText(legacyPath);
+      legacyEventIds = [...legacy.content.matchAll(/^<!-- personal-vault-codex-event:([a-f0-9]{64}) -->$/gm)].map(m => m[1]);
+      state = { ...state, legacyCapturePath: legacyPath, legacyEventIds,
+        legacyCaptureReview: state.legacyCaptureReview || { path: legacyPath, sourceSha256: digest(legacy.content), semanticReview: state.semanticReview || 'pending' } };
     }
-    // Re-readback is a persistence check, not a semantic review.
-    const saved = (await vault.readText(state.capturePath)).content;
-    if (!saved.startsWith(marker + '\n') || !saved.includes(duplicate ? eventMarker + '\n' : appended)) throw new Error('Conversation changed during capture; inspect the source before retrying.');
+    if (legacyPath && legacyEventIds?.includes(eventId) && !state?.eventDates?.[eventId]) {
+      legacy ||= await vault.readText(legacyPath);
+      if (!legacy.content.includes(eventMarker + '\n')) throw new Error('Legacy source changed; inspect it before replaying an old event.');
+      await atomicState(vault, statePath, state);
+      return { status: 'already-saved', path: legacyPath, sha256: digest(legacy.content), statePath, semanticReview: state.semanticReview };
+    }
+    const date = state?.eventDates?.[eventId] || calendarDate(now, config.timeZone);
+    const naming = await conversationTitle(event, config, state, role, content);
+    const dailyCaptures = { ...state?.dailyCaptures };
+    let entry = dailyCaptures[date];
+    if (!entry) entry = { capturePath: await dailyPath(vault, date, naming.title, event.session_id), sourceCreated: false, captureStartedAt: now.toISOString(), ...naming };
+    dailyCaptures[date] = entry;
+    const recordedAt = state?.eventTimes?.[eventId] || now.toISOString();
+    state = { ...state, version: VERSION, sessionId: event.session_id, format: 'daily-chat-v1',
+      ...(legacyPath ? { legacyCapturePath: legacyPath } : {}), dailyCaptures,
+      eventDates: { ...state?.eventDates, [eventId]: date }, eventTimes: { ...state?.eventTimes, [eventId]: recordedAt },
+      capturePath: entry.capturePath, sourceCreated: entry.sourceCreated, captureStartedAt: entry.captureStartedAt,
+      conversationTitle: naming.title, titleBasis: naming.titleBasis,
+      coverage: 'Main-chat user prompts and final assistant messages observed by enabled hooks only. Earlier history, tool traces, subagents and interrupted incomplete answers are not captured.',
+    };
+    // Persist event/day selection before writing, so retries after midnight or
+    // after a crash cannot create the same message under a different day.
+    await atomicState(vault, statePath, state);
+    const marker = `<!-- personal-vault-codex-session:${digest(event.session_id)} -->`;
+    let duplicate, appended, saved;
+    async function relocate() {
+      const next = await dailyPath(vault, date, entry.title, event.session_id);
+      if (next === state.capturePath) throw new Error('Daily title collision; the existing file was preserved.');
+      entry = { ...entry, capturePath: next };
+      state.capturePath = next;
+      state.dailyCaptures[date] = entry;
+      await atomicState(vault, statePath, state);
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let previous, sourceExists = false;
+      try {
+        previous = (await vault.readText(state.capturePath)).content;
+        sourceExists = true;
+        if (!previous.startsWith(marker + '\n') || !previous.includes(`"date":"${date}"`)) {
+          if (!entry.sourceCreated && attempt === 0) { await relocate(); continue; }
+          throw new Error('Capture destination is not the expected daily conversation source; it was preserved.');
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        if (entry.sourceCreated) throw new Error('A previously captured conversation is missing; restore or reconcile it before appending.');
+        previous = `${marker}\n# ${entry.title}\n\n${date} · ${config.timeZone}\n\n<!-- personal-vault-conversation: ${commentJson({ sessionId: event.session_id, date, timeZone: config.timeZone, title: entry.title, titleBasis: entry.titleBasis, dateBasis: 'observed-at', captureStartedAt: entry.captureStartedAt })} -->\n\n<!-- Coverage: ${state.coverage} -->\n`;
+      }
+      duplicate = previous.includes(eventMarker + '\n');
+      appended = '';
+      if (!duplicate) {
+        const metadata = commentJson({ turnId: event.turn_id, observedAt: recordedAt, dateBasis: 'observed-at', contentSha256: digest(content) });
+        appended = `\n${eventMarker}\n## ${role} — ${recordedAt}\n\n<!-- provenance: ${metadata} -->\n\n${content}\n`;
+        if (sourceExists) await vault.appendText(state.capturePath, appended);
+        else {
+          try { await vault.writeText(state.capturePath, previous + appended); }
+          catch (error) {
+            if (error.code === 'EEXIST' && attempt === 0) { await relocate(); continue; }
+            throw error;
+          }
+        }
+        await chmod(vault.resolvePath(state.capturePath), 0o600);
+      }
+      saved = (await vault.readText(state.capturePath)).content;
+      if (!saved.startsWith(marker + '\n') || !saved.includes(duplicate ? eventMarker + '\n' : appended)) throw new Error('Conversation changed during capture; inspect the source before retrying.');
+      break;
+    }
+    if (saved === undefined) throw new Error('Daily capture collision could not be resolved; sources were preserved.');
     if (duplicate && state.sourceCreated && state.captureSha256 === digest(saved)) return { status: 'already-saved', path: state.capturePath, sha256: state.captureSha256, statePath, semanticReview: state.semanticReview };
     state = {
       ...state, sourceCreated: true, captureSha256: digest(saved),
+      dailyCaptures: { ...state.dailyCaptures, [date]: { ...entry, sourceCreated: true, captureSha256: digest(saved), semanticReview: 'pending' } },
       updatedAt: duplicate ? (state.updatedAt || now.toISOString()) : now.toISOString(),
       lastObservedTurnId: event.turn_id, lastObservedRole: role,
       lastEventId: eventId, semanticReview: 'pending',
