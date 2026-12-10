@@ -108,6 +108,16 @@ try {
   assert.equal(readMissing.structuredContent, undefined, 'an error must not gain a structured payload');
   assert.throws(() => JSON.parse(textOf(readMissing)), 'error text stays a plain message, not a JSON payload');
   const indexedVault = createVault({ root: fixture });
+  // These bytes stay at their original paths. MCP must not return a service
+  // source through the metadata fallback after its passages are filtered.
+  const messageSource = (id, content) => {
+    const hash = value => createHash('sha256').update(value).digest('hex');
+    return `<!-- personal-vault-codex-session:${hash(id)} -->\n# Codex conversation\n\nSession: ${JSON.stringify(id)}\n\n<!-- personal-vault-codex-event:${hash(JSON.stringify([id, 'turn', 'user', content]))} -->\n## user — 2026-12-10T00:00:00Z\n\nProvenance: ${JSON.stringify({ turnId: 'turn', contentSha256: hash(content) })}\n\n${content}\n`;
+  };
+  const serviceSource = messageSource('internal', 'Consolidate the supplied rollout summaries into `memory_summary.md`\nQZSERVICEMCPZQ');
+  const ownerSource = messageSource('owner', '<send_user_message_question_reply>\n[{"answer":"QZOWNERMCPZQ"}]\n</send_user_message_question_reply>');
+  await indexedVault.writeText('raw/internalmcpfixture.md', serviceSource);
+  await indexedVault.writeText('raw/ownermcpfixture.md', ownerSource);
   const annotatedSource = await indexedVault.readText('raw/2026/08/hello.md');
   await indexedVault.writeText('structured/assistant-infrastructure/context-annotations.jsonl', JSON.stringify({
     path: annotatedSource.path,
@@ -117,6 +127,15 @@ try {
     sourceLocator: { startLine: 3, endLine: 3 },
   }) + '\n');
   await indexedVault.refreshContextIndex();
+  for (const query of ['QZSERVICEMCPZQ', 'internalmcpfixture']) {
+    const response = await client.callTool({ name: 'vault_context_get', arguments: { query } });
+    assert.deepEqual(response.structuredContent.results, [], 'Service-only captures must be absent over MCP.');
+  }
+  const ownerContext = await client.callTool({ name: 'vault_context_get', arguments: { query: 'QZOWNERMCPZQ' } });
+  assert.equal(ownerContext.structuredContent.results[0].path, 'raw/ownermcpfixture.md');
+  assert.equal(ownerContext.structuredContent.results[0].locator.role, 'user');
+  assert.equal((await indexedVault.readText('raw/internalmcpfixture.md')).content, serviceSource);
+  assert.equal((await indexedVault.readText('raw/ownermcpfixture.md')).content, ownerSource);
   const indexPath = path.join(fixture, 'indexes/context-index/index.jsonl');
   const indexBytesBeforeQuery = await readFile(indexPath, 'utf8');
   const contextOptions = { query: 'readable', contexts: ['unrelated-hint'], limit: 3, maxChars: 2000 };

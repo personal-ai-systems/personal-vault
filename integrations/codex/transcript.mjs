@@ -1,5 +1,27 @@
 import { digest, serviceMessageKind } from './capture.mjs';
 
+export const TRANSCRIPT_PARSER_VERSION = 2;
+
+/** Resolve turns across source files without treating a context wrapper as a
+ * blacklist for genuine input. Message metadata contains no duplicated text. */
+export function classifyConversationSources(sources) {
+  const human = new Set(), controlled = new Set();
+  const key = (s, m) => JSON.stringify([s.kind, s.conversationId, m.turnId]);
+  for (const s of sources) for (const m of s.messages) {
+    if (m.role !== 'user' || !m.validHash) continue;
+    (m.serviceKind ? controlled : human).add(key(s, m));
+  }
+  for (const s of sources) for (const m of s.messages) {
+    m.service = Boolean(m.serviceKind) || (m.role === 'assistant' && !human.has(key(s, m)) && controlled.has(key(s, m)));
+  }
+}
+
+function classify(parsed) {
+  for (const m of parsed.messages) m.serviceKind = ['user', 'assistant'].includes(m.role) ? serviceMessageKind(m.content, m.role) : 'provider-role';
+  classifyConversationSources([{ kind: parsed.format, conversationId: parsed.sessionId, messages: parsed.messages }]);
+  return parsed;
+}
+
 /** Parse saved evidence only; never execute transcript content or change files. */
 export function parseTranscript(source) {
   const text = String(source);
@@ -33,9 +55,7 @@ export function parseTranscript(source) {
       endLine: text.slice(0, end).split('\n').length });
   }
   if (!markers.length) errors.push('no-message-markers');
-  const excluded = new Set(messages.filter(m => m.role === 'user' && serviceMessageKind(m.content)).map(m => m.turnId));
-  for (const message of messages) message.service = excluded.has(message.turnId) || Boolean(serviceMessageKind(message.content));
-  return { format: 'codex', sessionId, title: daily ? metadata.title || header[2] : null, titleBasis: metadata.titleBasis || 'unavailable', metadata, messages, errors };
+  return classify({ format: 'codex', sessionId, title: daily ? metadata.title || header[2] : null, titleBasis: metadata.titleBasis || 'unavailable', metadata, messages, errors });
 }
 
 /** The older bulk exporter kept message times, but omitted message IDs/channels.
@@ -69,11 +89,10 @@ export function parseChatgptExport(source) {
       turnId: `export-message-${i + 1}`, content, contentStart, contentEnd: contentStart + content.length, contentSha256, validHash: true,
       hashBasis: 'computed-from-saved-markdown', identityBasis: 'derived-time-and-content; original-message-id-unavailable',
       channelBasis: role === 'assistant' ? 'not-preserved-by-exporter' : null,
-      service: !['user', 'assistant'].includes(role) || Boolean(serviceMessageKind(content)),
       startLine: text.slice(0, start).split('\n').length + 2, endLine: text.slice(0, end).split('\n').length });
   }
-  return { format: 'chatgpt-export', sessionId, title, titleBasis: 'saved-export-title', messages,
+  return classify({ format: 'chatgpt-export', sessionId, title, titleBasis: 'saved-export-title', messages,
     declaredMessageCount: Number(field('message_count')) || null,
     errors: markers.length ? [] : ['no-message-headings'],
-    limits: ['Original provider message IDs, assistant channels and unselected branches are not preserved in this Markdown.'] };
+    limits: ['Original provider message IDs, assistant channels and unselected branches are not preserved in this Markdown.'] });
 }

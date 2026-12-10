@@ -33,6 +33,29 @@ Markdown and plain-text sources receive bounded extractive passages. An
 owner-configured `metadataOnly` path can keep a source or subtree unparsed.
 The manifest and source records report these boundaries explicitly.
 
+## Conversation filtering
+
+Supported Codex captures and timestamped ChatGPT exports are parsed as messages
+before passage extraction. Known service envelopes are omitted from ordinary
+context lookup, together with assistant replies belonging only to a service
+turn. A reference wrapper does not blacklist genuine dialogue sharing its turn;
+human clarification-answer envelopes remain user input. Assistant text quoting
+a reference heading stays readable. Other Markdown notes are not filtered by
+topic words, filename or size.
+
+Mixed files contribute only retained message bodies, with their original roles,
+line positions and whole-source hashes. Service-only captures remain inventory
+records with no passages and cannot reappear through a metadata-only search
+fallback. The originals remain available through ordinary file reading/search;
+refresh never moves or rewrites them. The manifest counts filtered messages,
+excluded conversation files and unverified messages. Unknown origins are not
+certified as human, and unsupported formats keep their existing coverage limits.
+
+Parser and classification versions take part in the cache configuration hash.
+A policy change therefore reparses unchanged sources on the next refresh. A
+changed sibling source can also change which replies belong to a genuine turn;
+only affected cached passages are re-extracted, after rechecking source hashes.
+
 ## Extraction budgets
 
 A source's extractable text is read up to `maxTextBytes` (default 4 MiB). That

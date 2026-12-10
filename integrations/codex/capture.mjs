@@ -6,6 +6,8 @@ import path from 'node:path';
 
 export const digest = (text) => createHash('sha256').update(text).digest('hex');
 const VERSION = 1;
+// Bump when envelope meaning changes; derived caches must reclassify sources.
+export const SERVICE_CLASSIFICATION_VERSION = 2;
 
 export function sessionStatePath(sessionId) {
   return `indexes/codex/${digest(sessionId).slice(0, 24)}.json`;
@@ -16,7 +18,9 @@ async function readState(vault, sessionId) {
     const result = JSON.parse((await vault.readText(sessionStatePath(sessionId))).content);
     if (result.version !== VERSION || result.sessionId !== sessionId || (typeof result.capturePath !== 'string' && result.sourceCreated !== false)) throw new Error('Invalid capture checkpoint; inspect it before retrying.');
     if (result.capturePath) vault.resolvePath(result.capturePath);
-    if (result.excludedTurnIds !== undefined && (!Array.isArray(result.excludedTurnIds) || result.excludedTurnIds.some(id => typeof id !== 'string'))) throw new Error('Invalid capture exclusions; inspect the checkpoint before retrying.');
+    for (const key of ['excludedTurnIds', 'contextOnlyTurnIds', 'humanTurnIds']) {
+      if (result[key] !== undefined && (!Array.isArray(result[key]) || result[key].some(id => typeof id !== 'string'))) throw new Error('Invalid capture exclusions; inspect the checkpoint before retrying.');
+    }
     if (result.dailyCaptures !== undefined) {
       if (!result.dailyCaptures || typeof result.dailyCaptures !== 'object' || Array.isArray(result.dailyCaptures)) throw new Error('Invalid daily capture checkpoint.');
       for (const [day, entry] of Object.entries(result.dailyCaptures)) {
@@ -88,13 +92,30 @@ function calendarDate(now, timeZone) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+// Recognised host envelopes. A prefix classifies this message, not every later
+// message with the same turn ID. Unknown origins and user answer envelopes stay
+// capturable; a machine-formatted wrapper does not prove machine authorship.
+const SERVICE_ENVELOPES = [
+  // App-generated composer suggestion. The user did not write it.
+  ['suggestion', text => text.startsWith('This is an app-generated request for a suggested next user message. The user did not write this message.')],
+  // Memory maintenance runs. Both phases and the consolidation task are
+  // addressed to the memory agent, which writes a file under ~/.codex.
+  ['memory-maintenance', text => /^## Memory Writing Agent: Phase [12]\b/.test(text)],
+  ['memory-maintenance', text => /^Consolidate the supplied rollout summaries into `memory_summary\.md`/i.test(text)],
+  // Bounded reference block the host prepends when a chat continues elsewhere.
+  // It wraps context rather than a question, and the real turns still follow it.
+  ['context-reference', text => /^## Referenced ChatGPT conversation:[ \t]*(\r?\n|$)/.test(text)],
+  // Clarification replies are deliberately absent: their payload is user input.
+  ['automation', text => /^<(?:heartbeat|codex_delegation|hook_prompt)(?:\s|>)/.test(text)],
+];
+
 // Match host envelopes at the start of a message, never topic words or quoted
 // examples inside an ordinary conversation. Unknown origins remain capturable.
-export function serviceMessageKind(content) {
+export function serviceMessageKind(content, role = 'user') {
   const text = String(content ?? '').trimStart();
-  if (text.startsWith('This is an app-generated request for a suggested next user message. The user did not write this message.')) return 'suggestion';
-  if (/^## Memory Writing Agent: Phase [12]\b/.test(text)) return 'memory-maintenance';
-  if (/^<(?:heartbeat|codex_delegation|hook_prompt)(?:\s|>)/.test(text)) return 'automation';
+  // A final answer can quote a prompt or reference heading. Only a machine
+  // control envelope identifies an assistant message independently of its turn.
+  for (const [kind, matches] of SERVICE_ENVELOPES) if (matches(text)) return role === 'assistant' && kind !== 'automation' ? null : kind;
   return null;
 }
 
@@ -139,18 +160,30 @@ export async function captureEvent(vault, event, config, now = new Date()) {
   try {
     const statePath = sessionStatePath(event.session_id);
     let state = await readState(vault, event.session_id);
-    const excluded = state?.excludedTurnIds || [];
-    const service = event.agent_type || event.parent_session_id || event.parent_thread_id ? 'subagent' : serviceMessageKind(content);
-    if (excluded.includes(event.turn_id) || service) {
-      // Remember the turn so a later Stop without the original prompt cannot
-      // save the service's answer as a new human conversation. No raw file or
-      // semantic-review task is created for an excluded-only session.
+    const excluded = new Set(state?.excludedTurnIds || []);
+    const contextOnly = new Set(state?.contextOnlyTurnIds || []);
+    const human = new Set(state?.humanTurnIds || []);
+    // Older checkpoints did not record human-turn IDs, but a previously saved
+    // message must not be suppressed by a later context-only wrapper.
+    if (state?.sourceCreated && state.lastObservedTurnId) human.add(state.lastObservedTurnId);
+    const internalAgent = Boolean(event.agent_type || event.parent_session_id || event.parent_thread_id);
+    const service = internalAgent ? 'subagent' : serviceMessageKind(content, role);
+    if (service) {
+      if (service === 'context-reference') { if (!human.has(event.turn_id)) contextOnly.add(event.turn_id); }
+      else excluded.add(event.turn_id);
       await atomicState(vault, statePath, {
         ...(state || { version: VERSION, sessionId: event.session_id, sourceCreated: false, semanticReview: 'not-required' }),
-        excludedTurnIds: [...new Set([...excluded, event.turn_id])],
+        excludedTurnIds: [...excluded], contextOnlyTurnIds: [...contextOnly], humanTurnIds: [...human],
       });
-      return { status: 'service-excluded', reason: service || 'excluded-turn', statePath };
+      return { status: 'service-excluded', reason: service, statePath };
     }
+    if (role === 'user') {
+      // Real input also repairs an exclusion left by an earlier bad policy.
+      human.add(event.turn_id); excluded.delete(event.turn_id); contextOnly.delete(event.turn_id);
+    } else if (!human.has(event.turn_id) && (excluded.has(event.turn_id) || contextOnly.has(event.turn_id))) {
+      return { status: 'service-excluded', reason: 'service-only-turn', statePath };
+    }
+    state = { ...state, excludedTurnIds: [...excluded], contextOnlyTurnIds: [...contextOnly], humanTurnIds: [...human] };
     const eventId = digest(JSON.stringify([event.session_id, event.turn_id, role, content]));
     const eventMarker = `<!-- personal-vault-codex-event:${eventId} -->`;
     // Legacy session files are read only. Replayed old events stay in their old

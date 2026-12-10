@@ -31,6 +31,35 @@ test('service prompt and paired assistant are excluded even in separate source f
  await v.writeText('raw/b.md',legacy('chat',[['assistant','service','2026-12-09T00:02:00Z','Machine reply'],['user','real','2026-12-09T00:01:00Z','Corrected']]));
  const r=await refreshConversationIndex({vault:v});assert.equal(r.counts.serviceMessages,2);assert.equal(r.counts.datedMessages,2);assert.equal(r.counts.multipleVersions,1);assert.equal((await get(v)).groups[0].messages.length,2);
 }));
+
+test('reference wrappers preserve real replies and same-turn dialogue across source files',()=>fixture(async(root,v)=>{
+ await enable(v);
+ const reply='<send_user_message_question_reply>\n[{"question":"How long?","answer":"Six months"}]\n</send_user_message_question_reply>';
+ await v.writeText('raw/reference.md',legacy('chat',[['user','shared','2026-12-10T00:00:00Z','## Referenced ChatGPT conversation:\nEarlier context.']]));
+ await v.writeText('raw/dialogue.md',legacy('chat',[
+  ['user','shared','2026-12-10T00:00:01Z',reply],['user','shared','2026-12-10T00:00:02Z','I want a six-month stay.'],
+  ['assistant','shared','2026-12-10T00:00:03Z','## Referenced ChatGPT conversation:\nAn example in my genuine answer.'],
+ ]));
+ const before=await rawHashes(root);const result=await refreshConversationIndex({vault:v});
+ assert.equal(result.counts.serviceMessages,1);assert.equal(result.counts.datedMessages,3);
+ assert.deepEqual((await get(v)).groups[0].messages.map(m=>m.role),['user','user','assistant']);
+ assert.deepEqual(await rawHashes(root),before);
+}));
+
+test('an earlier classifier cache is reparsed even when source bytes and timestamps are unchanged',()=>fixture(async(root,v)=>{
+ await enable(v);
+ await v.writeText('raw/internal.md',legacy('chat',[['user','internal','2026-12-10T00:00:00Z','Consolidate the supplied rollout summaries into `memory_summary.md`']]));
+ const before=await rawHashes(root);const now=new Date();await refreshConversationIndex({vault:v,now});
+ const p='indexes/conversations/source-cache.json';
+ for(const field of ['classificationVersion','parserVersion']) {
+  const cache=JSON.parse((await v.readText(p)).content);
+  cache[field]=0;for(const s of cache.sources)for(const m of s.messages)m.service=false;
+  cache.contentSha256=digest(JSON.stringify(cache.sources));await v.writeText(p,JSON.stringify(cache),true);
+  const result=await refreshConversationIndex({vault:v,now:new Date(+now+1000)});
+  assert.equal(result.readFiles,1,field);assert.equal(result.reusedFiles,0);assert.equal((await get(v)).groups.length,0);
+ }
+ assert.deepEqual(await rawHashes(root),before);
+}));
 test('unknown dates and broken hashes are withheld; unknown titles and channels stay explicit',()=>fixture(async(root,v)=>{
  await enable(v,{titles:{}});await v.writeText('raw/old.md','---\nsource: codex-jsonl\n---\n# Old export\nNo times.');
  await v.writeText('raw/bad.md',legacy('chat',[['user','one','2026-12-09T00:00:00Z','Original']]).replace('Original','Edited'));

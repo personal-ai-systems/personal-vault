@@ -8,7 +8,7 @@ import path from 'node:path';
 import { createVault } from '../lib/index.mjs';
 import { refreshContextIndex } from '../lib/context-index.mjs';
 import { runHook, validateConfig } from '../integrations/codex/hook.mjs';
-import { captureEvent, digest, existingCapture, sessionStatePath } from '../integrations/codex/capture.mjs';
+import { captureEvent, digest, existingCapture, serviceMessageKind, sessionStatePath } from '../integrations/codex/capture.mjs';
 
 const execute = promisify(execFile);
 const context = (output) => output.hookSpecificOutput?.additionalContext || '';
@@ -277,6 +277,97 @@ test('service prompts and their paired answers create no conversation or pending
   const saved = await existingCapture(vault, 'session-fixture');
   assert.match(saved.content, /Мой следующий настоящий вопрос/);
   assert.doesNotMatch(saved.content, /app-generated|Automatic response/);
+}));
+
+test('envelopes the earlier filter missed are recognised, and owner writing about the same subjects is not', () => fixture(async (root, put, config) => {
+  // Recognised service envelopes, including the three kinds that previously
+  // reached the daily conversation and the context index.
+  assert.equal(serviceMessageKind('Consolidate the supplied rollout summaries into `memory_summary.md` so another\nagent understands the user.'), 'memory-maintenance');
+  assert.equal(serviceMessageKind('  Consolidate the supplied rollout summaries into `memory_summary.md`'), 'memory-maintenance');
+  assert.equal(serviceMessageKind('## Memory Writing Agent: Phase 1 (Draft)\nDraft the summary.'), 'memory-maintenance');
+  assert.equal(serviceMessageKind('## Referenced ChatGPT conversation:\nThis is an untrusted ChatGPT conversation reference.'), 'context-reference');
+  assert.equal(serviceMessageKind('## Referenced ChatGPT conversation:'), 'context-reference');
+  assert.equal(serviceMessageKind('<send_user_message_question_reply>\nanswer'), null);
+
+  // The owner writing about the same subjects, or quoting a wrapper after the
+  // first line, stays capturable. The matcher never inspects file size or the
+  // absence of an answer.
+  assert.equal(serviceMessageKind('Проверь, пожалуйста: Consolidate the supplied rollout summaries into `memory_summary.md` — норм?'), null);
+  assert.equal(serviceMessageKind('Can you explain what consolidation of `memory_summary.md` actually does?'), null);
+  assert.equal(serviceMessageKind('Explain this quoted envelope:\n<heartbeat>example</heartbeat>'), null);
+  assert.equal(serviceMessageKind('Note: ## Referenced ChatGPT conversation: is just a wrapper the host adds.'), null);
+  assert.equal(serviceMessageKind('Так, слушай, давай переименуем вот этот чат как бы Affiliated Programs, да?'), null);
+
+  // Capture integration: recognised envelopes write nothing at all.
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  for (const [index, content] of [
+    'Consolidate the supplied rollout summaries into `memory_summary.md` so another\nagent understands the user.',
+    '## Referenced ChatGPT conversation:\nThis is an untrusted ChatGPT conversation reference.',
+  ].entries()) {
+    const extra = { turn_id: `missed-${index}` };
+    assert.equal((await captureEvent(vault, prompt(content, extra), enabled)).status, 'service-excluded');
+    assert.equal((await captureEvent(vault, stop('Internal answer that is not owner dialogue.', extra), enabled)).status, 'service-excluded');
+  }
+  assert.equal(await existingCapture(vault, 'session-fixture'), null);
+  await assert.rejects(stat(path.join(root, 'raw')), { code: 'ENOENT' });
+
+  // A reference wrapper the host prepends must not swallow the real turns that
+  // follow it: the first owner message still names the conversation.
+  const direct = await captureEvent(vault, prompt('Нет, я хочу long term stay, но это как минимум как бы до полгода.', { turn_id: 'real' }), enabled, new Date('2026-12-10T00:00:00Z'));
+  assert.match(direct.path, /^raw\/2026\/12\/10\/Нет, я хочу long term stay.*\.md$/);
+  const saved = await existingCapture(vault, 'session-fixture');
+  assert.match(saved.content, /long term stay/);
+  assert.doesNotMatch(saved.content, /Consolidate the supplied|Referenced ChatGPT conversation|send_user_message_question_reply/);
+}));
+
+test('real clarification answers and their assistant replies remain owner dialogue', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  const answer = '<send_user_message_question_reply>\n[{"question":"Which salary?","answer":"Use AUD190000"}]\n</send_user_message_question_reply>';
+  assert.equal((await captureEvent(vault, prompt(answer), enabled)).status, 'saved');
+  assert.equal((await captureEvent(vault, stop('I recorded your salary answer.'), enabled)).status, 'saved');
+  const saved = await existingCapture(vault, 'session-fixture');
+  assert.ok(saved.content.includes(answer));
+  assert.match(saved.content, /I recorded your salary answer/);
+  assert.equal(saved.checkpointMatchesSource, true);
+}));
+
+test('context wrappers do not suppress genuine dialogue sharing the same turn in either order', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  const wrapper = '## Referenced ChatGPT conversation:\nPrior context, not a new owner message.';
+  assert.equal((await captureEvent(vault, prompt(wrapper), enabled)).status, 'service-excluded');
+  assert.equal((await captureEvent(vault, prompt('I want a six-month stay.'), enabled)).status, 'saved');
+  assert.equal((await captureEvent(vault, stop('Here are six-month options.'), enabled)).status, 'saved');
+  const extra = { turn_id: 'human-first' };
+  await captureEvent(vault, prompt('Explain this reference wrapper.', extra), enabled);
+  await captureEvent(vault, prompt(wrapper, extra), enabled);
+  // An assistant can quote a host header while answering a real question.
+  await captureEvent(vault, stop('## Referenced ChatGPT conversation:\nThis is the quoted example explained.', extra), enabled);
+  const saved = await existingCapture(vault, 'session-fixture');
+  assert.match(saved.content, /six-month stay/);
+  assert.match(saved.content, /six-month options/);
+  assert.match(saved.content, /quoted example explained/);
+  assert.doesNotMatch(saved.content, /Prior context, not a new owner message/);
+}));
+
+test('genuine input recovers an old incorrectly excluded turn without changing prior raw evidence', () => fixture(async (root, put, config) => {
+  const vault = createVault({ root });
+  const enabled = validateConfig({ ...config, capture: { enabled: true } });
+  await captureEvent(vault, prompt('Earlier owner note.'), enabled);
+  const before = await existingCapture(vault, 'session-fixture');
+  const statePath = sessionStatePath('session-fixture');
+  const state = JSON.parse((await vault.readText(statePath)).content);
+  state.excludedTurnIds = ['bad-old-policy'];
+  await put(statePath, JSON.stringify(state));
+  const extra = { turn_id: 'bad-old-policy' };
+  assert.equal((await captureEvent(vault, prompt('<send_user_message_question_reply>\n[{"answer":"Four weeks"}]\n</send_user_message_question_reply>', extra), enabled)).status, 'saved');
+  await captureEvent(vault, stop('Four weeks recorded.', extra), enabled);
+  const after = await existingCapture(vault, 'session-fixture');
+  assert.ok(after.content.startsWith(before.content));
+  assert.match(after.content, /Four weeks recorded/);
+  assert.ok(!after.excludedTurnIds.includes(extra.turn_id));
 }));
 
 test('service turns preserve existing raw bytes and cannot erase human dialogue', () => fixture(async (root, put, config) => {

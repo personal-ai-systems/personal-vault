@@ -13,6 +13,43 @@ async function fixture(run) {
   try { await run(root, put); } finally { await rm(root, { recursive: true, force: true }); }
 }
 async function rows(root) { return (await readFile(path.join(root, 'indexes/context-index/index.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse); }
+const conversation = (id, messages) => `<!-- personal-vault-codex-session:${sha(id)} -->\n# Codex conversation\n\nSession: ${JSON.stringify(id)}\n` + messages.map(([role, turn, text]) => `\n<!-- personal-vault-codex-event:${sha(JSON.stringify([id, turn, role, text]))} -->\n## ${role} — 2026-12-10T00:00:00Z\n\nProvenance: ${JSON.stringify({ turnId: turn, contentSha256: sha(text) })}\n\n${text}\n`).join('');
+
+test('ordinary context excludes service-only captures but keeps mixed dialogue, clarification answers and exact source locators', () => fixture(async (root, put) => {
+  const service = 'This is an app-generated request for a suggested next user message. The user did not write this message.\nQZSERVICENOISEZQ';
+  const reference = '## Referenced ChatGPT conversation:\nQZREFERENCENOISEZQ';
+  const answer = '<send_user_message_question_reply>\n[{"question":"Which salary?","answer":"QZOWNERSALARYZQ AUD190000"}]\n</send_user_message_question_reply>';
+  const mixed = conversation('chat', [['user', 'real', reference], ['user', 'real', answer], ['user', 'real', 'I want a six-month stay.'], ['assistant', 'real', 'QZOWNERRESPONSEZQ Six-month options.']]);
+  await put('raw/hiddenservicetoken.md', conversation('service', [['user', 'auto', service]]));
+  await put('raw/mixed.md', mixed);
+  await put('raw/ordinary.md', '# Owner note\nCan you explain consolidation of memory_summary.md? QZORDINARYNOTEZQ\n');
+  const before = await readFile(path.join(root, 'raw/mixed.md'));
+  const result = await refreshContextIndex({ root });
+  assert.equal(result.complete, true);
+  const indexed = await rows(root), hidden = indexed.find(r => r.path === 'raw/hiddenservicetoken.md'), kept = indexed.find(r => r.path === 'raw/mixed.md');
+  assert.equal(hidden.passages.length, 0);
+  assert.doesNotMatch(JSON.stringify(kept.passages), /QZREFERENCENOISEZQ|personal-vault-codex-event|Provenance:/);
+  for (const query of ['QZSERVICENOISEZQ', 'QZREFERENCENOISEZQ', 'hiddenservicetoken']) assert.equal((await getContext({ root, query })).results.length, 0, query);
+  for (const query of ['QZOWNERSALARYZQ', 'QZOWNERRESPONSEZQ', 'QZORDINARYNOTEZQ']) assert.ok((await getContext({ root, query })).results.length, query);
+  const found = (await getContext({ root, query: 'QZOWNERSALARYZQ' })).results.find(r => r.path === 'raw/mixed.md');
+  assert.equal(found.contentSha256, sha(mixed));assert.equal(found.locator.role, 'user');
+  assert.ok(mixed.split('\n').slice(found.locator.startLine-1, found.locator.endLine).join('\n').includes(found.excerpt));
+  assert.deepEqual(await readFile(path.join(root, 'raw/mixed.md')), before);
+}));
+
+test('cross-file turn changes re-extract only affected cached conversation passages', () => fixture(async (root, put) => {
+  const prompt = conversation('chat', [['user', 'shared', '<heartbeat>QZINTERNALTASKZQ</heartbeat>']]);
+  const assistant = conversation('chat', [['assistant', 'shared', 'QZPAIREDRESPONSEZQ']]);
+  await put('raw/a.md', prompt);await put('raw/b.md', assistant);await put('raw/unrelated.md', '# Keep\nQZUNRELATEDZQ');
+  await refreshContextIndex({ root });
+  assert.equal((await getContext({ root, query: 'QZPAIREDRESPONSEZQ' })).results.length, 0);
+  await put('raw/c.md', conversation('chat', [['user', 'shared', 'A genuine owner follow-up.']]));
+  const next = await refreshContextIndex({ root });
+  assert.ok(next.reusedFiles >= 1);assert.ok(next.readFiles >= 2);
+  assert.equal((await getContext({ root, query: 'QZPAIREDRESPONSEZQ' })).results[0].path, 'raw/b.md');
+  assert.equal((await getContext({ root, query: 'QZINTERNALTASKZQ' })).results.length, 0);
+  assert.equal(await readFile(path.join(root, 'raw/a.md'), 'utf8'), prompt);assert.equal(await readFile(path.join(root, 'raw/b.md'), 'utf8'), assistant);
+}));
 
 test('reviewed intent preserves primary need versus optional expansion across paraphrases and scoped follow-ups', () => fixture(async (root, put) => {
   // Synthetic product evidence: aliases are authored data, not an engine

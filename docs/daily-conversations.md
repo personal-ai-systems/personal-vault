@@ -14,7 +14,12 @@ The configured IANA timezone decides calendar boundaries; hook timestamps are
 labelled observation time, not a claimed original provider send time.
 
 Known service envelopes and their paired assistant replies are excluded from
-ordinary daily navigation. Tool/system records in a bulk export are excluded.
+ordinary daily navigation when the turn contains no genuine user input. A
+context-reference wrapper is omitted without suppressing real messages sharing
+its turn, including when the messages are saved in separate files. Clarification
+answer envelopes contain human input and remain part of the dialogue. Assistant
+answers may quote reference headings without becoming service messages.
+Tool/system records in a bulk export are excluded.
 A recorded user role alone cannot prove human authorship. Unrecognised origins
 remain uncertain rather than being silently discarded. Exact repeated event
 identities are deduplicated; different recorded versions are preserved.
@@ -63,7 +68,9 @@ The existing `scripts/context-index.mjs refresh`/`watch` worker maintains this
 opt-in view after its ordinary source scan. There is no second scheduler.
 Unchanged source signatures reuse a hash-checked locator cache; changed sources
 are reparsed, with periodic full hash verification. The cache contains no
-message bodies and is disposable. New, edited, renamed or removed sources are
+message bodies and is disposable. Parser and classification versions invalidate
+older caches even when source bytes and timestamps have not changed.
+New, edited, renamed or removed sources are
 reconciled from the readable files. Source races abort publication and leave the
 previous index intact for the next refresh. Errors are not called success.
 

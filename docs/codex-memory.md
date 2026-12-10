@@ -157,6 +157,13 @@ coverage from unit tests, configuration or a successful tool listing.
 
 ## Daily capture layout — 9 December 2026
 
+Known service prompts are excluded at capture time. A human clarification reply
+is still user input, including the host's structured answer envelope. A
+context-reference wrapper does not exclude later real input or its answer in
+the same turn. Genuine input also repairs a turn exclusion left by an older
+classifier; existing raw evidence is not rewritten. Machine heartbeat output
+stays excluded, while an ordinary answer quoting a reference heading is kept.
+
 New local Codex messages use `raw/YYYY/MM/DD/<readable-chat-title>.md`, grouped
 in the configured timezone. Each day keeps stable conversation/event identity;
 retries retain their first recorded day, including after a partial save or
