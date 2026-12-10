@@ -1,4 +1,5 @@
 import { digest, serviceMessageKind } from './capture.mjs';
+export { SERVICE_CLASSIFICATION_VERSION } from './capture.mjs';
 
 export const TRANSCRIPT_PARSER_VERSION = 2;
 

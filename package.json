@@ -21,6 +21,10 @@
     "./core": {
       "types": "./lib/index.d.ts",
       "default": "./lib/index.mjs"
+    },
+    "./conversations": {
+      "types": "./lib/conversations.d.ts",
+      "default": "./integrations/codex/transcript.mjs"
     }
   },
   "files": [
