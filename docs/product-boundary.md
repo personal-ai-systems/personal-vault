@@ -40,8 +40,12 @@ recovering files. It must work without installing Personal Assistant, choosing
 a model, opening an AI account or running a planning workflow.
 
 Ordinary navigation is Recent, Memory and Files, followed by separate Recently
-Deleted and Archive. As clarified on 1 November 2026, Files is the original
-folder/file browser rooted at the selected Vault, including technical folders.
+Deleted. On 10 December 2026 the owner removed the separate Archive screen and
+active-memory Archive action. Existing archived originals remain readable and
+restorable through Files; neutral archive/restore operations stay compatible.
+Empty root archive/attachments branches are omitted from presentation only;
+populated or unverified folders remain visible. As clarified on 1 November 2026,
+Files is the original folder/file browser rooted at the selected Vault, including technical folders.
 Memory and Recent keep the simpler content views; the default home is Recent.
 Search follows the selected section. Files searches across the whole visible
 Vault tree, with relative paths shown in results; it is not limited to the open
