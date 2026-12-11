@@ -39,14 +39,25 @@ scope is selecting a folder and browsing, finding, importing, editing and
 recovering files. It must work without installing Personal Assistant, choosing
 a model, opening an AI account or running a planning workflow.
 
-Ordinary navigation is Recent, Memory and Files, followed by separate Recently
-Deleted. On 10 December 2026 the owner removed the separate Archive screen and
+Ordinary navigation is Memory, Projects and Files, followed by separate Recently Deleted.
+On 11 December 2026 the owner approved Projects as neutral organization over
+existing `structured/projects` folders, with owner-created groups and readable
+links to existing memory/files. Several projects may refer to one original;
+removing membership removes only a link. No raw migration, duplicate transcript,
+model call or automatic assignment follows from this manual organization.
+Semantic grouping remains an optional consuming-client responsibility.
+On 11 December 2026 the owner combined Recent and Memory into one Memory section
+with Recent / All tabs. Recent is the default and selects the newest 50 ordinary
+memories; All includes the full ordinary Markdown collection. Switching range
+retains the search query and reruns it in that range. This is two views of the
+same files, not a second store or a model's curated knowledge.
+On 10 December 2026 the owner removed the separate Archive screen and
 active-memory Archive action. Existing archived originals remain readable and
 restorable through Files; neutral archive/restore operations stay compatible.
 Empty root archive/attachments branches are omitted from presentation only;
 populated or unverified folders remain visible. As clarified on 1 November 2026,
 Files is the original folder/file browser rooted at the selected Vault, including technical folders.
-Memory and Recent keep the simpler content views; the default home is Recent.
+Memory keeps the simpler content views; the default home is Memory → Recent.
 Search follows the selected section. Files searches across the whole visible
 Vault tree, with relative paths shown in results; it is not limited to the open
 folder. No filesystem layout or content changes follow from this presentation.
