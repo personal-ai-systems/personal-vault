@@ -19,15 +19,15 @@ For shared context across supported local Codex chats, see
 This is an optional source-installed client adapter; it is not included in the
 downloadable desktop preview or automatically enabled in every ChatGPT chat.
 
-[**Download preview.3 for Mac — Apple Silicon (.dmg)**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.3/Personal.Vault-0.2.1-preview.3-arm64.dmg)
+[**Download preview.16 for Mac — Apple Silicon (.dmg)**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/Personal.Vault-0.2.1-preview.16-arm64.dmg)
 
-[View release notes or download the ZIP](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.3) · [First-time testing guide](https://github.com/personal-ai-systems/personal-vault-ui/blob/v0.2.1-preview.3/docs/testing-preview.md) · [Report a problem](https://github.com/personal-ai-systems/personal-vault-ui/issues)
+[Release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.16) · [ZIP download](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/Personal.Vault-0.2.1-preview.16-arm64-mac.zip) · [SHA-256 checksums](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/SHA256SUMS.txt) · [Testing guide](https://github.com/personal-ai-systems/personal-vault-ui/blob/main/docs/testing-preview.md) · [Report a problem](https://github.com/personal-ai-systems/personal-vault-ui/issues)
 
-> **Current download, not product boundary:** the first packaged preview is for Macs with an Apple M-series chip. Windows, Linux, Intel Mac and secure mobile access are part of the cross-platform direction below, but their installers/connectors are not released yet.
+These public prerelease downloads need no GitHub sign-in and have no 30-day
+Actions artifact expiry. The app is ad-hoc signed, not Developer ID signed or
+Apple-notarized; macOS may require manual approval to open it.
 
-![Personal Vault showing a readable folder tree and Markdown files](docs/images/personal-vault-browser.png)
-
-<sub>Current development interface with synthetic demo data. The selected thought is a normal file at `Daily/2026/10/2026-10-07-daily-reflection.md`; both the filesystem location and the saved date remain visible. The downloadable preview may differ slightly.</sub>
+> **Current download, not product boundary:** this packaged preview is for Macs with an Apple M-series chip. Windows, Linux, Intel Mac and secure mobile access are part of the cross-platform direction below, but their installers/connectors are not released yet.
 
 ## Why use it?
 
@@ -86,7 +86,7 @@ On your Mac, choose **Apple menu → About This Mac**. Look for an **Apple M-ser
 
 ### 2. Download the installer
 
-Download [**Personal.Vault-0.2.1-preview.3-arm64.dmg**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.3/Personal.Vault-0.2.1-preview.3-arm64.dmg).
+Download [**Personal.Vault-0.2.1-preview.16-arm64.dmg**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/Personal.Vault-0.2.1-preview.16-arm64.dmg).
 
 The file is approximately 147 MB. You do not need Node.js, Terminal, an MCP client or an AI subscription to use the app.
 
@@ -106,7 +106,7 @@ release requirements, not something reinstalling can fix.
 
 ### 4. Approve the first launch
 
-The preview is not yet signed or notarized by Apple.
+The preview is ad-hoc signed, not Developer ID signed or notarized by Apple.
 
 1. Open **Finder → Applications**.
 2. Control-click or right-click **Personal Vault**, then choose **Open**.
@@ -114,15 +114,30 @@ The preview is not yet signed or notarized by Apple.
 
 If **Open** is not offered, try launching once, then open **System Settings → Privacy & Security**, scroll to **Security**, and choose **Open Anyway** for Personal Vault. Do not disable macOS security globally.
 
-### 5. Choose a test folder
+### 5. Choose your folder
 
-When the folder picker appears, choose a new empty folder, for example:
+For a first test, choose a new empty folder when the folder picker appears, for example:
 
 ```text
 Documents/Personal Vault Test
 ```
 
-That folder is your Vault. The app does not upload it, convert it into a database or move existing files into it. After the folder opens, the welcome screen offers three clear choices: import existing OpenAI conversations, create a note or add files in Finder.
+That folder is your Vault. The app does not upload it, convert it into a database or move existing files into it. After the folder opens, the welcome screen offers three clear choices: import existing OpenAI conversations, create a note or add files in Finder. When upgrading, keep your existing Vault instead of creating or importing another copy. Check **Personal Vault → About Personal Vault → 0.2.1-preview.16**.
+
+## Find your way around
+
+| Section | What it is for |
+| --- | --- |
+| **Memory → Recent** | The default view: the 50 most recently updated saved memories. |
+| **Memory → All** | Browse all your saved notes and conversations. Switching Recent / All keeps your search and changes its scope. |
+| **Projects** | Browse folders under `structured/projects`, create groups and add links to existing memories or files. Several groups can refer to one original; removing a link leaves that original intact. |
+| **Files** | Browse the original Vault folders and files, including technical material. Click a breadcrumb to jump to an ancestor, or use **Up** for the parent folder. |
+| **Recently Deleted** | Restore memories you deleted through the app. |
+
+Projects is manual organization, not automatic AI grouping. It does not copy or
+move your conversations. Projects and Files share breadcrumbs and Up controls;
+Projects stops at its project root and Files at your selected Vault root.
+Double-click a memory/file or use **Expand preview** for a larger reading view.
 
 ## Bring your ChatGPT history with you
 
@@ -155,7 +170,7 @@ After the app opens:
 2. Add a few lines of text and save it.
 3. Search for a word from the note.
 4. Open the same file directly from the selected folder in Finder or another Markdown editor.
-5. Try archiving the test note and restoring it.
+5. Delete the disposable test note and restore it from **Recently Deleted**.
 
 The important result is simple: the note remains a normal file in the folder you selected.
 
@@ -204,7 +219,7 @@ Personal Vault/
 └── archive/
 ```
 
-You can organise the folder in a way that makes sense to you. Attachments stay as ordinary files. Archived items move into a visible `archive/` folder and can be restored.
+You can organise the folder in a way that makes sense to you. Attachments stay as ordinary files. The Projects view uses `structured/projects/`; other folders remain available in Files. Existing archived items remain accessible through Files, and the file API retains archive/restore operations. Use Recently Deleted to recover notes deleted through the app.
 
 ## Privacy and preview limitations
 
@@ -220,7 +235,7 @@ Please do not include private notes, credentials or personal information in publ
 ## Get help or give feedback
 
 - [Report a bug or request an improvement](https://github.com/personal-ai-systems/personal-vault-ui/issues)
-- [Read the current release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.3)
+- [Read the current release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.16)
 - [Read the short usage guide](docs/using-personal-vault.md)
 
 When reporting a problem, include what you tried, what happened, and your operating-system version. Remove personal information from screenshots and sample files.
