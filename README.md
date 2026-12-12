@@ -19,15 +19,18 @@ For shared context across supported local Codex chats, see
 This is an optional source-installed client adapter; it is not included in the
 downloadable desktop preview or automatically enabled in every ChatGPT chat.
 
-[**Download preview.16 for Mac — Apple Silicon (.dmg)**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/Personal.Vault-0.2.1-preview.16-arm64.dmg)
+| Preview.17 | Installer | ZIP alternative |
+| --- | --- | --- |
+| Windows x64 | [Download EXE](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/Personal-Vault-0.2.1-preview.17-win-x64-setup.exe) | [Windows ZIP](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/Personal-Vault-0.2.1-preview.17-win-x64.zip) |
+| Mac — Apple Silicon | [Download DMG](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/Personal.Vault-0.2.1-preview.17-arm64.dmg) | [Mac ZIP](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/Personal.Vault-0.2.1-preview.17-arm64-mac.zip) |
 
-[Release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.16) · [ZIP download](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/Personal.Vault-0.2.1-preview.16-arm64-mac.zip) · [SHA-256 checksums](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/SHA256SUMS.txt) · [Testing guide](https://github.com/personal-ai-systems/personal-vault-ui/blob/main/docs/testing-preview.md) · [Report a problem](https://github.com/personal-ai-systems/personal-vault-ui/issues)
+[Release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.17) · [SHA-256 checksums](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/SHA256SUMS.txt) · [Build/source receipt](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/source-revisions.json) · [Testing guide](https://github.com/personal-ai-systems/personal-vault-ui/blob/main/docs/testing-preview.md) · [Report a problem](https://github.com/personal-ai-systems/personal-vault-ui/issues)
 
 These public prerelease downloads need no GitHub sign-in and have no 30-day
-Actions artifact expiry. The app is ad-hoc signed, not Developer ID signed or
-Apple-notarized; macOS may require manual approval to open it.
+Actions artifact expiry. Windows is unsigned. The Mac app is ad-hoc signed, not
+Developer ID signed or Apple-notarized; OS trust prompts or blocks can remain.
 
-> **Current download, not product boundary:** this packaged preview is for Macs with an Apple M-series chip. Windows, Linux, Intel Mac and secure mobile access are part of the cross-platform direction below, but their installers/connectors are not released yet.
+> **Current downloads:** Windows x64 and Apple M-series Macs. Windows installer/UI checks pass on a disposable CI runner; manual Windows 11 browser-download acceptance remains pending. Linux, Intel Mac, Windows ARM64 and secure mobile access are not released in this preview.
 
 ## Why use it?
 
@@ -45,7 +48,7 @@ Personal Vault keeps that context outside the provider:
 flowchart LR
     V["Your Personal Vault folder<br/>Markdown + attachments"]
     S["Personal Vault MCP server"]
-    D["Desktop app<br/>macOS now; Windows and Linux planned"]
+    D["Desktop app<br/>Windows x64 + macOS Apple Silicon"]
     E["Finder, File Explorer,<br/>Obsidian or another editor"]
     R["Secure remote access<br/>coming soon"]
     C["Mobile or desktop AI client"]
@@ -67,7 +70,7 @@ Personal Vault is not intended to be tied to macOS. The current implementation i
 | --- | --- | --- |
 | macOS Apple Silicon desktop app | **Preview available now** | Bundles the UI and local MCP server; files stay in the selected folder. |
 | Vault MCP server on macOS, Windows and Linux | **Available from source; verified in CI on all three platforms** | Runs beside a readable folder using Node.js. Packaged service installers are still to be implemented. |
-| Windows desktop app | **Coming soon** | Planned Electron installer using the same UI, MCP tools and ordinary files. |
+| Windows x64 desktop app | **Preview available now; Windows 11 manual acceptance pending** | Per-user EXE/ZIP using the same UI, MCP tools and ordinary files; unsigned. |
 | Linux desktop app | **Coming soon** | Planned package using the same UI, MCP tools and ordinary files. |
 | Intel Mac desktop app | **Coming soon** | Requires a separate signed build and installation testing. |
 | ChatGPT and other remote MCP clients | **Coming soon** | Connect through an authenticated HTTPS MCP endpoint or secure tunnel to the owner-controlled Vault host. |
@@ -76,7 +79,16 @@ Personal Vault is not intended to be tied to macOS. The current implementation i
 
 `localhost:8788` is only for software running on the same computer. A phone cannot reach that address on the Mac. Remote/mobile access must add authentication, HTTPS and an owner-controlled connection method; users should never expose the local port directly to the internet.
 
-## Try the current Mac preview
+## Try the Windows preview
+
+Download the [preview.17 Windows x64 EXE](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/Personal-Vault-0.2.1-preview.17-win-x64-setup.exe),
+run it and open **Personal Vault** from the Start menu. It installs for your user
+without administrator elevation. Save notes and quit before updating; keep your
+existing Vault folder and settings. The preview is unsigned; keep Windows
+security protections enabled and report any block. See the
+[Windows installation and verification scope](https://github.com/personal-ai-systems/personal-vault-ui/blob/main/docs/desktop-windows.md).
+
+## Try the Mac preview
 
 ### 1. Check your Mac
 
@@ -86,9 +98,9 @@ On your Mac, choose **Apple menu → About This Mac**. Look for an **Apple M-ser
 
 ### 2. Download the installer
 
-Download [**Personal.Vault-0.2.1-preview.16-arm64.dmg**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.16/Personal.Vault-0.2.1-preview.16-arm64.dmg).
+Download [**Personal.Vault-0.2.1-preview.17-arm64.dmg**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.17/Personal.Vault-0.2.1-preview.17-arm64.dmg).
 
-The file is approximately 147 MB. You do not need Node.js, Terminal, an MCP client or an AI subscription to use the app.
+You do not need Node.js, Terminal, an MCP client or an AI subscription to use the app.
 
 ### 3. Move the app to Applications
 
@@ -122,7 +134,7 @@ For a first test, choose a new empty folder when the folder picker appears, for 
 Documents/Personal Vault Test
 ```
 
-That folder is your Vault. The app does not upload it, convert it into a database or move existing files into it. After the folder opens, the welcome screen offers three clear choices: import existing OpenAI conversations, create a note or add files in Finder. When upgrading, keep your existing Vault instead of creating or importing another copy. Check **Personal Vault → About Personal Vault → 0.2.1-preview.16**.
+That folder is your Vault. The app does not upload it, convert it into a database or move existing files into it. After the folder opens, the welcome screen offers three clear choices: import existing OpenAI conversations, create a note or add files in Finder. When upgrading, keep your existing Vault instead of creating or importing another copy. Check **Personal Vault → About Personal Vault → 0.2.1-preview.17**.
 
 ## Find your way around
 
@@ -235,7 +247,7 @@ Please do not include private notes, credentials or personal information in publ
 ## Get help or give feedback
 
 - [Report a bug or request an improvement](https://github.com/personal-ai-systems/personal-vault-ui/issues)
-- [Read the current release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.16)
+- [Read the current release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.17)
 - [Read the short usage guide](docs/using-personal-vault.md)
 
 When reporting a problem, include what you tried, what happened, and your operating-system version. Remove personal information from screenshots and sample files.
