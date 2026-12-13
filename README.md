@@ -8,7 +8,7 @@ Switch by hand or let a router choose the model. Either way, the shared context 
 
 Two things make that possible.
 
-1. **Save the conversation as it happens.** A client with capture enabled writes your messages and the assistant’s replies to readable files in your folder. The [optional local Codex adapter](docs/codex-memory.md) does this. For ChatGPT phone conversations, preview.18 supports [importing an export](#bring-your-chatgpt-history-with-you). It does not automatically record mobile chats.
+1. **Save the conversation as it happens.** A client with capture enabled writes your messages and the assistant’s replies to readable files in your folder. The [optional local Codex adapter](docs/codex-memory.md) does this. For ChatGPT phone conversations, preview.19 supports [importing an export](#bring-your-chatgpt-history-with-you). It does not automatically record mobile chats.
 2. **Pick up where you left off.** The next assistant searches the same folder, reads the relevant conversation and checks for corrections. A trusted local app can read files directly. Compatible clients can request them through MCP. Connecting those tools alone does not save conversations.
 
 Personal Vault keeps the original files readable even if you change providers. Each assistant decides what to look up and how to use it. See the [product boundary](docs/product-boundary.md).
@@ -18,16 +18,16 @@ can use any language; original files, titles and archives are not translated.
 Additional interface languages are deferred until there is demand. See the
 [language boundary](docs/product-boundary.md#mvp-language-boundary--7-november-2026).
 
-**[Illustrated desktop guide](https://personal-ai-systems.github.io/personal-vault-ui/)** · [Install or update](https://personal-ai-systems.github.io/personal-vault-ui/#install-the-app) · [Codex](https://personal-ai-systems.github.io/personal-vault-ui/#connect-codex) · [Claude Code](https://personal-ai-systems.github.io/personal-vault-ui/#connect-claude-code) · [Direct folder access](https://personal-ai-systems.github.io/personal-vault-ui/#work-directly-with-files)
+**[Illustrated desktop guide](https://personal-ai-systems.github.io/personal-vault-ui/)** · [Install or update](https://personal-ai-systems.github.io/personal-vault-ui/#install-the-app) · [Connect AI Assistant](https://personal-ai-systems.github.io/personal-vault-ui/#connect-your-assistant) · [Direct folder access](https://personal-ai-systems.github.io/personal-vault-ui/#work-directly-with-files)
 
 [Try the two-model example](https://personal-ai-systems.github.io/personal-vault-ui/#one-project-across-two-models) · [Set up local Codex capture from source](docs/codex-memory.md#install-once-for-the-local-client)
 
-| Preview.18 | Installer | ZIP alternative |
+| Preview.19 | Installer | ZIP alternative |
 | --- | --- | --- |
-| Windows x64 | [Download EXE](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/Personal-Vault-0.2.1-preview.18-win-x64-setup.exe) | [Windows ZIP](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/Personal-Vault-0.2.1-preview.18-win-x64.zip) |
-| Mac — Apple Silicon | [Download DMG](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/Personal.Vault-0.2.1-preview.18-arm64.dmg) | [Mac ZIP](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/Personal.Vault-0.2.1-preview.18-arm64-mac.zip) |
+| Windows x64 | [Download EXE](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/Personal-Vault-0.2.1-preview.19-win-x64-setup.exe) | [Windows ZIP](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/Personal-Vault-0.2.1-preview.19-win-x64.zip) |
+| Mac — Apple Silicon | [Download DMG](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/Personal.Vault-0.2.1-preview.19-arm64.dmg) | [Mac ZIP](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/Personal.Vault-0.2.1-preview.19-arm64-mac.zip) |
 
-[Release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.18) · [SHA-256 checksums](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/SHA256SUMS.txt) · [Build/source receipt](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/source-revisions.json) · [Testing guide](https://github.com/personal-ai-systems/personal-vault-ui/blob/main/docs/testing-preview.md) · [Report a problem](https://github.com/personal-ai-systems/personal-vault-ui/issues)
+[Release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.19) · [SHA-256 checksums](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/SHA256SUMS.txt) · [Build/source receipt](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/source-revisions.json) · [Testing guide](https://github.com/personal-ai-systems/personal-vault-ui/blob/main/docs/testing-preview.md) · [Report a problem](https://github.com/personal-ai-systems/personal-vault-ui/issues)
 
 These public prerelease downloads need no GitHub sign-in and have no 30-day
 Actions artifact expiry. Windows is unsigned. The Mac app is ad-hoc signed, not
@@ -84,7 +84,7 @@ Personal Vault is not intended to be tied to macOS. The current implementation i
 
 ## Try the Windows preview
 
-Download the [preview.18 Windows x64 EXE](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/Personal-Vault-0.2.1-preview.18-win-x64-setup.exe),
+Download the [preview.19 Windows x64 EXE](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/Personal-Vault-0.2.1-preview.19-win-x64-setup.exe),
 run it and open **Personal Vault** from the Start menu. It installs for your user
 without administrator elevation. Save notes and quit before updating; keep your
 existing Vault folder and settings. The preview is unsigned; keep Windows
@@ -101,7 +101,7 @@ On your Mac, choose **Apple menu → About This Mac**. Look for an **Apple M-ser
 
 ### 2. Download the installer
 
-Download [**Personal.Vault-0.2.1-preview.18-arm64.dmg**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.18/Personal.Vault-0.2.1-preview.18-arm64.dmg).
+Download [**Personal.Vault-0.2.1-preview.19-arm64.dmg**](https://github.com/personal-ai-systems/personal-vault-ui/releases/download/v0.2.1-preview.19/Personal.Vault-0.2.1-preview.19-arm64.dmg).
 
 You do not need Node.js, Terminal, an MCP client or an AI subscription to use the app.
 
@@ -137,7 +137,15 @@ For a first test, choose a new empty folder when the folder picker appears, for 
 Documents/Personal Vault Test
 ```
 
-That folder is your Vault. The app does not upload it, convert it into a database or move existing files into it. After the folder opens, the welcome screen offers three clear choices: import existing OpenAI conversations, create a note or add files in Finder. When upgrading, keep your existing Vault instead of creating or importing another copy. Check **Personal Vault → About Personal Vault → 0.2.1-preview.18**.
+That folder is your Vault. The app does not upload it, convert it into a database or move existing files into it. After the folder opens, the welcome screen offers three clear choices: import existing OpenAI conversations, create a note or add files in Finder. When upgrading, keep your existing Vault instead of creating or importing another copy. Check **Personal Vault → About Personal Vault → 0.2.1-preview.19**.
+
+## Connect AI Assistant
+
+1. Open a test Vault and choose **Personal Vault → Connect AI Assistant… → Copy setup prompt**.
+2. Leave the app open. Paste into Codex or Claude Code on the same computer and review permission requests. The connection can read and change files in the open Vault.
+3. Look for **Connected** after a successful check. The assistant only needs to list up to one entry. If asked, paste the same message in a fresh chat in the same project.
+
+[Verify that another assistant can recall a decision](https://personal-ai-systems.github.io/personal-vault-ui/#verify-a-real-read). Automatic chat capture requires separate setup. For manual connection options see [Connect AI clients](docs/connecting-ai-clients.md).
 
 ## Find your way around
 
@@ -181,15 +189,12 @@ Check both sides of the conversation in **Memory → All**. Importing history do
 
 ## Try it in five minutes
 
-After the app opens:
+After [connecting your assistant](#connect-ai-assistant) to a test Vault, try this exchange.
 
-1. Create a small Markdown note, such as `2026-10-07-my-thought.md`.
-2. Add a few lines of text and save it.
-3. Search for a word from the note.
-4. Open the same file directly from the selected folder in Finder or another Markdown editor.
-5. Delete the disposable test note and restore it from **Recently Deleted**.
-
-The important result is simple: the note remains a normal file in the folder you selected.
+1. Ask it to save a decision in Personal Vault. For example, “Our app should keep a single draft per note, even after reconnecting.”
+2. Open the saved file in **Files** and check that it contains the decision.
+3. Start a fresh chat with a connected assistant. Ask “What did we decide about drafts? Read Personal Vault and show the file path.”
+4. Check the answer and the path against the saved file. You can open the same file in Finder or File Explorer.
 
 Dates are not hidden metadata. If you want a chronological journal, keep the date in the file name and folder path so it remains visible in Personal Vault, Finder, Windows File Explorer and any Markdown editor.
 
@@ -197,15 +202,15 @@ Dates are not hidden metadata. If you want a chronological journal, keep the dat
 
 ### Without AI
 
-Use the current Mac app, a future Windows/Linux app, or open the same folder with tools you already use. No AI account, connector or model is required.
+Use the Mac or Windows app, or open the same folder with tools you already use. No AI account, connector or model is required.
 
 ### Give selected files to an AI
 
-For an occasional task, attach selected Markdown files to any AI client that accepts file uploads. You decide which files leave the Mac.
+For an occasional task, attach selected Markdown files to any AI client that accepts file uploads. You decide which files leave your computer.
 
 ### Connect a compatible AI client
 
-The current app includes a local MCP service for controlled file operations. The same server can back future Windows/Linux apps and a secured remote connection. A compatible client can list, read, search, create, update, attach, archive and restore files in the selected Vault.
+The current app includes a local MCP service for controlled file operations. A compatible client can list, read, search, create, update, attach, archive and restore files in the selected Vault.
 
 Personal Vault does **not** include model accounts or subscriptions, and it does not automatically connect every provider. Each client must be configured to read the relevant files or connect to the Vault. Switching models preserves the stored memory; it does not silently send that memory to the new provider.
 
@@ -247,7 +252,7 @@ Please do not include private notes, credentials or personal information in publ
 ## Get help or give feedback
 
 - [Report a bug or request an improvement](https://github.com/personal-ai-systems/personal-vault-ui/issues)
-- [Read the current release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.18)
+- [Read the current release notes](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.19)
 - [Read the short usage guide](docs/using-personal-vault.md)
 
 When reporting a problem, include what you tried, what happened, and your operating-system version. Remove personal information from screenshots and sample files.
