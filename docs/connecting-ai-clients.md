@@ -1,9 +1,16 @@
-# Personal Vault: connecting Codex and updating the app
+# Connect AI clients to Personal Vault
 
-Checked against source code and OpenAI documentation on 30 October 2026.
-The instructions for the **Connect Codex…** menu apply to the prepared app
-update. The published preview.3 does not have this menu yet. A new installer
-has not been published, and connection on another Mac has not been verified.
+The [desktop preview.17 release](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.17) includes **Personal Vault → Connect Codex…** on Apple Silicon Mac and Windows x64. For the illustrated walkthrough see the [desktop user guide](https://personal-ai-systems.github.io/personal-vault-ui/).
+
+- **Codex CLI** — open a sample folder in Personal Vault, copy the command from **Connect Codex…**, run it in Terminal or PowerShell, then check `codex mcp list` and start a fresh local session.
+- **Claude Code** — the same local stdio bridge can be configured using the [Claude Code recipe](https://personal-ai-systems.github.io/personal-vault-ui/#connect-claude-code). Live Claude verification is pending.
+- **Direct file access** — open a sample Vault as the client's working folder. Use [review and permission controls](https://personal-ai-systems.github.io/personal-vault-ui/#work-directly-with-files) before editing.
+
+Check the exact path and a line only present in the saved note. Keep the app open for MCP. Direct file access works independently. Neither route automatically imports all chats.
+
+## Mac reference and legacy versions
+
+The following Mac reference includes older troubleshooting notes from October 2026. For preview.17, skip the legacy port discovery and [use the application menu](#1-local-codex-connect-to-the-apps-server).
 
 Local checks covered `test:mcp-bridge`, UI tests, the production build and the
 complete `test:desktop` suite for the packaged app. A temporary MCP client
@@ -17,10 +24,9 @@ It does not require a public server, a separate web plugin or a tunnel.
 The ChatGPT web section is an additional scenario; it is not required to
 connect Codex.
 
-## Already installed preview.3: use it now, without updating
+### Legacy preview.3 only
 
-The new Connect Codex menu is more convenient, but diagnostics need not wait
-for its release. Local Codex can discover and verify the old version's
+For an older installation without the menu, local Codex can discover and verify its
 already running server. Give it these instructions:
 
 > Do not reinstall Personal Vault or start a second server. Find the process
@@ -124,8 +130,7 @@ The exact upgrade path on a second Mac still needs verification.
 This path is for Codex running tools on the same Mac. It does not require
 publishing Vault on the internet. Codex CLI must be installed and available
 in Terminal; the presence of the ChatGPT app alone does not establish that.
-For the currently published preview, first obtain the updated build with
-the connection menu. Do not invent a port or use someone else's Vault address.
+Preview.17 includes the connection menu. Do not invent a port or use someone else's Vault address.
 
 1. Open Personal Vault and check the selected folder in the sidebar.
 2. In the macOS menu bar, select **Personal Vault → Connect Codex…**.
@@ -242,14 +247,14 @@ Importing history does not connect AI or enable subsequent automatic saving.
 ## For developers: what was fixed and what remains
 
 - The Connect Codex menu, a stable stdio bridge and a private description of
-  the current connection have been prepared. Codex settings change only
+  the current connection ship in preview.17. Codex settings change only
   when the command is run.
 - Forwarding of `MCP_SERVICE_TOKENS` was fixed: the previous launcher passed
   only `PERSONAL_VAULT_TOKEN`, which the pinned server version 0.6.1 does
   not validate. The old preview.3 cannot be considered protected by its
   per-launch token on MCP; the network bind remains loopback. Do not expose
   its MCP through a tunnel unchanged.
-- Separate work remains: publishing a new build, verification on a second
+- Separate work remains: verification on a second
   Mac, a real connection in the user's account, a secure web tunnel and
   automatic chat export if separately agreed.
 - For convenient updates: first Developer ID and notarization for every

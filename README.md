@@ -14,6 +14,8 @@ can use any language; original files, titles and archives are not translated.
 Additional interface languages are deferred until there is demand. See the
 [language boundary](docs/product-boundary.md#mvp-language-boundary--7-november-2026).
 
+**[Illustrated desktop guide](https://personal-ai-systems.github.io/personal-vault-ui/)** · [Install or update](https://personal-ai-systems.github.io/personal-vault-ui/#install-the-app) · [Codex](https://personal-ai-systems.github.io/personal-vault-ui/#connect-codex) · [Claude Code](https://personal-ai-systems.github.io/personal-vault-ui/#connect-claude-code) · [Direct folder access](https://personal-ai-systems.github.io/personal-vault-ui/#work-directly-with-files)
+
 For shared context across supported local Codex chats, see
 [on-demand context recovery and source transparency](docs/codex-memory.md).
 This is an optional source-installed client adapter; it is not included in the
