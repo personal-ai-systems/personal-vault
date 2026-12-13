@@ -4,10 +4,10 @@
 
 - **Start with a local agent.** Give a client with file tools access to a disposable Vault. Ask it to save the steps, expected behavior and actual result as a Markdown note. Open the file and check the wording. See the [two-model example](https://personal-ai-systems.github.io/personal-vault-ui/#one-project-across-two-models).
 - **Continue in a cloud model.** Connect a compatible client to the sample Vault and ask what failed without giving away the answer. Verify the path and the source text. The client may send retrieved content to the model provider. Use only sample data for this test.
-- **Start on your phone.** [Import ChatGPT history](https://personal-ai-systems.github.io/personal-vault-ui/#import-chat-history) from an export. Check that a correction you made appears in the saved conversation. This is a snapshot. Preview.17 does not automatically receive new phone messages.
+- **Start on your phone.** [Import ChatGPT history](https://personal-ai-systems.github.io/personal-vault-ui/#import-chat-history) from an export. Check that a correction you made appears in the saved conversation. This is a snapshot. Preview.18 does not automatically receive new phone messages.
 - **Start in local Codex.** For automatic saving, install the [optional capture adapter](codex-memory.md#install-once-for-the-local-client) from source and enable capture. Check for a new file under `raw/YYYY/MM/DD/` containing your message and the final reply.
 
-The [desktop preview.17 release](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.17) includes **Personal Vault → Connect Codex…** on Apple Silicon Mac and Windows x64. For the illustrated walkthrough see the [desktop user guide](https://personal-ai-systems.github.io/personal-vault-ui/).
+The [desktop preview.18 release](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.18) includes **Personal Vault → Connect Codex…** on Apple Silicon Mac and Windows x64. For the illustrated walkthrough see the [desktop user guide](https://personal-ai-systems.github.io/personal-vault-ui/).
 
 - **Codex CLI** — open a sample folder in Personal Vault, copy the command from **Connect Codex…**, run it in Terminal or PowerShell, then check `codex mcp list` and start a fresh local session.
 - **Claude Code** — the same local stdio bridge can be configured using the [Claude Code recipe](https://personal-ai-systems.github.io/personal-vault-ui/#connect-claude-code). Live Claude verification is pending.
@@ -17,7 +17,7 @@ Check the exact path and a line only present in the saved note. Keep the app ope
 
 ## Mac reference and legacy versions
 
-The following Mac reference includes older troubleshooting notes from October 2026. For preview.17, skip the legacy port discovery and [use the application menu](#1-local-codex-connect-to-the-apps-server).
+The following Mac reference includes older troubleshooting notes from October 2026. For preview.18, skip the legacy port discovery and [use the application menu](#1-local-codex-connect-to-the-apps-server).
 
 Local checks covered `test:mcp-bridge`, UI tests, the production build and the
 complete `test:desktop` suite for the packaged app. A temporary MCP client
@@ -137,7 +137,7 @@ The exact upgrade path on a second Mac still needs verification.
 This path is for Codex running tools on the same Mac. It does not require
 publishing Vault on the internet. Codex CLI must be installed and available
 in Terminal; the presence of the ChatGPT app alone does not establish that.
-Preview.17 includes the connection menu. Do not invent a port or use someone else's Vault address.
+Preview.18 includes the connection menu. Do not invent a port or use someone else's Vault address.
 
 1. Open Personal Vault and check the selected folder in the sidebar.
 2. In the macOS menu bar, select **Personal Vault → Connect Codex…**.
@@ -252,7 +252,7 @@ The desktop preview can import an existing ChatGPT export. A connected client ca
 ## For developers: what was fixed and what remains
 
 - The Connect Codex menu, a stable stdio bridge and a private description of
-  the current connection ship in preview.17. Codex settings change only
+  the current connection ship in preview.18. Codex settings change only
   when the command is run.
 - Forwarding of `MCP_SERVICE_TOKENS` was fixed: the previous launcher passed
   only `PERSONAL_VAULT_TOKEN`, which the pinned server version 0.6.1 does
