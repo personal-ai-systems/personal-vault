@@ -1,5 +1,11 @@
 # Connect AI clients to Personal Vault
 
+**You can change assistants without repeating the conversation.** First, the app you are talking to needs to save your messages and its replies. Then a second app needs to search that same Vault and read the conversation when you continue. Test the two steps separately.
+
+- **Start on your phone.** [Import a ChatGPT conversation](https://personal-ai-systems.github.io/personal-vault-ui/#what-gets-saved-today) from an export. Check that a correction you made appears in the saved conversation. This is a snapshot. Preview.17 does not automatically receive new phone messages.
+- **Start in local Codex.** For automatic saving, install the [optional capture adapter](codex-memory.md#install-once-for-the-local-client) from source and enable capture. Check for a new file under `raw/YYYY/MM/DD/` containing your message and the final reply.
+- **Continue in another app.** Connect it to the same Vault using one of the routes below. Start a fresh chat and ask what you decided without revealing the answer. Check that it can show the source and uses the correction. If you want this second conversation saved too, check that app’s capture support separately.
+
 The [desktop preview.17 release](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.17) includes **Personal Vault → Connect Codex…** on Apple Silicon Mac and Windows x64. For the illustrated walkthrough see the [desktop user guide](https://personal-ai-systems.github.io/personal-vault-ui/).
 
 - **Codex CLI** — open a sample folder in Personal Vault, copy the command from **Connect Codex…**, run it in Terminal or PowerShell, then check `codex mcp list` and start a fresh local session.
@@ -240,9 +246,7 @@ account or know when a conversation has ended. This distribution has no
 automatic archive of every chat. An instruction is neither a background
 service nor a guaranteed trigger.
 
-Two separate scenarios are currently available: save a selected outcome
-through MCP, or import an existing OpenAI export with **Import OpenAI data**.
-Importing history does not connect AI or enable subsequent automatic saving.
+The desktop preview can import an existing ChatGPT export. A connected client can also save a selected outcome through MCP. For ongoing capture in local Codex, use the separate [capture adapter](codex-memory.md). Each client controls what it sends.
 
 ## For developers: what was fixed and what remains
 

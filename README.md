@@ -1,13 +1,15 @@
 # Personal Vault
 
-**Keep your AI memory in a folder you own — not inside one model or app.**
+**One memory for the AI assistants you use.**
 
-AI models are improving fast, but the useful context you build with them is still trapped inside separate apps. Personal Vault keeps what you want to remember — conversations, experiences, decisions and attachments — as ordinary files in a folder you own. Read and edit them yourself, or connect compatible GPT, Claude, Gemini, DeepSeek and local-model clients to the same memory. Switch models without starting over — and keep your knowledge even if an app, subscription or provider disappears.
+You plan an event with ChatGPT on your phone. Later you ask Claude to write the invitation and Codex to update the website. Once the conversation is in Personal Vault, each assistant can look up the date you confirmed, even in a new chat. You can switch to an app running DeepSeek, Kimi or Qwen and give it access to the same memory.
 
-Personal Vault is the memory store, not Personal Assistant or a daily dashboard.
-Its independent desktop client browses and edits the same files; interpretation,
-planning and agent workflows belong to consuming applications. See the
-[product boundary](docs/product-boundary.md).
+Two things make that possible.
+
+1. **Save the conversation as it happens.** A client with capture enabled writes your messages and the assistant’s replies to readable files in your folder. The [optional local Codex adapter](docs/codex-memory.md) does this. For ChatGPT phone conversations, preview.17 supports [importing an export](#bring-your-chatgpt-history-with-you). It does not automatically record mobile chats.
+2. **Pick up where you left off.** The next assistant searches the same folder, reads the relevant conversation and checks for corrections. A trusted local app can read files directly. Compatible clients can request them through MCP. Connecting those tools alone does not save conversations.
+
+Personal Vault keeps the original files readable even if you change providers. Each assistant decides what to look up and how to use it. See the [product boundary](docs/product-boundary.md).
 
 The MVP interface and public documentation are in English. Your saved memory
 can use any language; original files, titles and archives are not translated.
@@ -16,10 +18,7 @@ Additional interface languages are deferred until there is demand. See the
 
 **[Illustrated desktop guide](https://personal-ai-systems.github.io/personal-vault-ui/)** · [Install or update](https://personal-ai-systems.github.io/personal-vault-ui/#install-the-app) · [Codex](https://personal-ai-systems.github.io/personal-vault-ui/#connect-codex) · [Claude Code](https://personal-ai-systems.github.io/personal-vault-ui/#connect-claude-code) · [Direct folder access](https://personal-ai-systems.github.io/personal-vault-ui/#work-directly-with-files)
 
-For shared context across supported local Codex chats, see
-[on-demand context recovery and source transparency](docs/codex-memory.md).
-This is an optional source-installed client adapter; it is not included in the
-downloadable desktop preview or automatically enabled in every ChatGPT chat.
+[Try the phone to desktop example](https://personal-ai-systems.github.io/personal-vault-ui/#from-your-phone-to-a-new-assistant) · [Set up local Codex capture from source](docs/codex-memory.md#install-once-for-the-local-client)
 
 | Preview.17 | Installer | ZIP alternative |
 | --- | --- | --- |
@@ -75,8 +74,8 @@ Personal Vault is not intended to be tied to macOS. The current implementation i
 | Windows x64 desktop app | **Preview available now; Windows 11 manual acceptance pending** | Per-user EXE/ZIP using the same UI, MCP tools and ordinary files; unsigned. |
 | Linux desktop app | **Coming soon** | Planned package using the same UI, MCP tools and ordinary files. |
 | Intel Mac desktop app | **Coming soon** | Requires a separate signed build and installation testing. |
-| ChatGPT and other remote MCP clients | **Coming soon** | Connect through an authenticated HTTPS MCP endpoint or secure tunnel to the owner-controlled Vault host. |
-| iPhone, iPad and Android | **Coming soon through compatible clients** | The phone acts as a client; it does not need direct access to the desktop filesystem. |
+| ChatGPT web and other remote MCP clients | **Planned** | Connect through an authenticated HTTPS MCP endpoint or secure tunnel to the owner-controlled Vault host. |
+| iPhone, iPad and Android | **Planned** | Use a [ChatGPT export](#bring-your-chatgpt-history-with-you) for past chats. The preview has no live mobile capture. |
 | iCloud Drive and Google Drive backup | **Planned** | Backup/restore for the readable folder, not a replacement hidden database. |
 
 `localhost:8788` is only for software running on the same computer. A phone cannot reach that address on the Mac. Remote/mobile access must add authentication, HTTPS and an owner-controlled connection method; users should never expose the local port directly to the internet.
@@ -172,7 +171,7 @@ Personal Vault/
             └── 2026-10-25-openai-weekend-plans.md
 ```
 
-The conversation title, date, your messages and the assistant's replies are inside the file. Re-importing the same export skips conversations already present instead of creating another copy. The current importer converts conversation text; files and images referenced inside conversations remain in the original OpenAI export.
+The conversation title, date, your messages and the assistant's replies are inside the file. A later export can add new conversations. If the Vault already has a conversation with the same ID, the importer skips it, even if you added more messages. The current importer converts conversation text; files and images referenced inside conversations remain in the original OpenAI export.
 
 Import remains available later under **Settings → Import OpenAI data**.
 
@@ -208,14 +207,9 @@ Personal Vault does **not** include model accounts or subscriptions, and it does
 
 ### Use it from a phone
 
-The intended mobile flow is:
+The goal is to talk on your phone and continue on another device without copying the conversation. Today, [import your ChatGPT export](#bring-your-chatgpt-history-with-you) and verify the messages before asking another assistant to use them. [OpenAI limits custom MCP connections to ChatGPT web](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
-1. Personal Vault remains on a computer or owner-controlled server with access to the readable folder.
-2. The MCP service is made available through authenticated HTTPS or a secure tunnel.
-3. ChatGPT or another compatible mobile client connects to that MCP service.
-4. The user can inspect and approve what the AI reads or changes.
-
-This remote/mobile packaging is **to be implemented**. The current local server already speaks MCP over Streamable HTTP, but the public product does not yet ship the secure remote setup or claim a verified ChatGPT mobile connection.
+Live mobile capture would need a compatible app that sends the conversation and an authenticated connection to the computer hosting your Vault. A remote MCP endpoint alone cannot collect a phone’s chat history. The desktop preview does not ship that mobile connection.
 
 ## What is stored?
 
