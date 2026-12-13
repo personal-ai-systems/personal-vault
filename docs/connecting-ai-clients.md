@@ -1,10 +1,11 @@
 # Connect AI clients to Personal Vault
 
-**You can change assistants without repeating the conversation.** First, the app you are talking to needs to save your messages and its replies. Then a second app needs to search that same Vault and read the conversation when you continue. Test the two steps separately.
+**Share project history between a local model and a cloud model.** For example, a testing agent running Qwen can save a failed test in a folder on your computer. A client using Claude or an OpenAI model can look it up in a new chat. You can use a router or switch manually. Test saving and retrieval separately.
 
-- **Start on your phone.** [Import a ChatGPT conversation](https://personal-ai-systems.github.io/personal-vault-ui/#what-gets-saved-today) from an export. Check that a correction you made appears in the saved conversation. This is a snapshot. Preview.17 does not automatically receive new phone messages.
+- **Start with a local agent.** Give a client with file tools access to a disposable Vault. Ask it to save the steps, expected behavior and actual result as a Markdown note. Open the file and check the wording. See the [two-model example](https://personal-ai-systems.github.io/personal-vault-ui/#one-project-across-two-models).
+- **Continue in a cloud model.** Connect a compatible client to the sample Vault and ask what failed without giving away the answer. Verify the path and the source text. The client may send retrieved content to the model provider. Use only sample data for this test.
+- **Start on your phone.** [Import ChatGPT history](https://personal-ai-systems.github.io/personal-vault-ui/#import-chat-history) from an export. Check that a correction you made appears in the saved conversation. This is a snapshot. Preview.17 does not automatically receive new phone messages.
 - **Start in local Codex.** For automatic saving, install the [optional capture adapter](codex-memory.md#install-once-for-the-local-client) from source and enable capture. Check for a new file under `raw/YYYY/MM/DD/` containing your message and the final reply.
-- **Continue in another app.** Connect it to the same Vault using one of the routes below. Start a fresh chat and ask what you decided without revealing the answer. Check that it can show the source and uses the correction. If you want this second conversation saved too, check that app’s capture support separately.
 
 The [desktop preview.17 release](https://github.com/personal-ai-systems/personal-vault-ui/releases/tag/v0.2.1-preview.17) includes **Personal Vault → Connect Codex…** on Apple Silicon Mac and Windows x64. For the illustrated walkthrough see the [desktop user guide](https://personal-ai-systems.github.io/personal-vault-ui/).
 

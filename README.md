@@ -1,8 +1,10 @@
 # Personal Vault
 
-**One memory for the AI assistants you use.**
+**Your models can change. Your project memory stays on your computer.**
 
-You plan an event with ChatGPT on your phone. Later you ask Claude to write the invitation and Codex to update the website. Once the conversation is in Personal Vault, each assistant can look up the date you confirmed, even in a new chat. You can switch to an app running DeepSeek, Kimi or Qwen and give it access to the same memory.
+A local agent running Qwen tests your notes app and finds a bug. Reconnecting twice creates two drafts. The agent saves the steps and your decision to keep one draft per note. In a new chat, Claude or an OpenAI model can read that record through a connected client and suggest a fix. When you switch back, Qwen can use the same steps to test the next build.
+
+Switch by hand or let a router choose the model. Either way, the shared context lives in ordinary Markdown files and attachments. You choose which clients can read them and where to back them up. A cloud model receives whatever its client sends.
 
 Two things make that possible.
 
@@ -18,7 +20,7 @@ Additional interface languages are deferred until there is demand. See the
 
 **[Illustrated desktop guide](https://personal-ai-systems.github.io/personal-vault-ui/)** · [Install or update](https://personal-ai-systems.github.io/personal-vault-ui/#install-the-app) · [Codex](https://personal-ai-systems.github.io/personal-vault-ui/#connect-codex) · [Claude Code](https://personal-ai-systems.github.io/personal-vault-ui/#connect-claude-code) · [Direct folder access](https://personal-ai-systems.github.io/personal-vault-ui/#work-directly-with-files)
 
-[Try the phone to desktop example](https://personal-ai-systems.github.io/personal-vault-ui/#from-your-phone-to-a-new-assistant) · [Set up local Codex capture from source](docs/codex-memory.md#install-once-for-the-local-client)
+[Try the two-model example](https://personal-ai-systems.github.io/personal-vault-ui/#one-project-across-two-models) · [Set up local Codex capture from source](docs/codex-memory.md#install-once-for-the-local-client)
 
 | Preview.17 | Installer | ZIP alternative |
 | --- | --- | --- |
@@ -154,11 +156,13 @@ Double-click a memory/file or use **Expand preview** for a larger reading view.
 
 ## Bring your ChatGPT history with you
 
-The installed app makes **Import OpenAI data** the first option in a new Vault:
+See [Import chat history](https://personal-ai-systems.github.io/personal-vault-ui/#import-chat-history) for the desktop walkthrough and the status of other providers. Only the OpenAI importer has been tested.
+
+To bring your ChatGPT history into a new Vault, follow these steps.
 
 1. In ChatGPT, open **Settings → Data controls → Export data** and confirm the export. OpenAI sends a download link when it is ready; [see OpenAI's export guide](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data).
 2. Download the ZIP. Keep it private: an account export can contain sensitive information.
-3. Open Personal Vault and choose **1. Import OpenAI data**.
+3. Open Personal Vault, check the selected folder and choose **Settings → Import OpenAI data…**.
 4. Select the downloaded ZIP. Personal Vault copies each conversation into a readable Markdown file.
 
 The result stays simple and visible:
@@ -173,7 +177,7 @@ Personal Vault/
 
 The conversation title, date, your messages and the assistant's replies are inside the file. A later export can add new conversations. If the Vault already has a conversation with the same ID, the importer skips it, even if you added more messages. The current importer converts conversation text; files and images referenced inside conversations remain in the original OpenAI export.
 
-Import remains available later under **Settings → Import OpenAI data**.
+Check both sides of the conversation in **Memory → All**. Importing history does not enable automatic saving.
 
 ## Try it in five minutes
 
