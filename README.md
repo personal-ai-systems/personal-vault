@@ -13,6 +13,8 @@ Two things make that possible.
 
 Personal Vault keeps the original files readable even if you change providers. Each assistant decides what to look up and how to use it. See the [product boundary](docs/product-boundary.md).
 
+[Check for missing conversations](docs/history-reconciliation.md) with a connected assistant. Preview gaps and recover missing text without replacing existing files.
+
 The MVP interface and public documentation are in English. Your saved memory
 can use any language; original files, titles and archives are not translated.
 Additional interface languages are deferred until there is demand. See the

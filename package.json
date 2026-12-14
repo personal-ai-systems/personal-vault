@@ -33,6 +33,7 @@
     "scripts/",
     "integrations/codex/",
     "docs/codex-memory.md",
+    "docs/history-reconciliation.md",
     "docs/agent-memory-protocol.md",
     "docs/product-boundary.md",
     "docs/context-index.md",
@@ -60,7 +61,7 @@
     "test:drive-file-copy": "node scripts/drive-file-copy-test.mjs",
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "scan:secrets:history": "node scripts/scan-secrets.mjs --history",
-    "test:conversation-index": "node scripts/conversation-index-test.mjs"
+    "test:conversation-index": "node scripts/conversation-index-test.mjs && node scripts/reconcile-history-test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
